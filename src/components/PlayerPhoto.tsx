@@ -55,6 +55,9 @@ export function PlayerPhoto({ photoUrl, alt, className, fallback = null, ariaHid
       alt={alt}
       aria-hidden={ariaHidden}
       className={className}
+      onLoad={() => {
+        if (storedPath) failedAttempts.current.delete(storedPath);
+      }}
       onError={() => {
         const attempts = storedPath ? (failedAttempts.current.get(storedPath) ?? 0) : 1;
         if (storedPath && !signedUrlQuery.isError && attempts < 1) {

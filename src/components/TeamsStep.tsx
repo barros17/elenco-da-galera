@@ -20,6 +20,17 @@ import {
   teamSum,
 } from "@/lib/team-balancer";
 import { createInitialLineup, movePlayerToReserves, movePlayerToSlot } from "@/lib/team-formations";
+import { layoutDiffersFromDraw } from "@/lib/team-layout";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   confirmedSignature,
   drawStorageKey,
@@ -49,6 +60,7 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
   const [drawState, setDrawState] = useState<PersistedDraw<TeamLayout> | null>(null);
   const [selected, setSelected] = useState<SelectedLocation | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [confirmRedraw, setConfirmRedraw] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const formation = event
     ? {
@@ -190,17 +202,6 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
     setSelected(null);
   }
 
-  function hasManualLayoutChanges(): boolean {
-    if (!result || !layout) return false;
-    const generatedIds = result.teams.flatMap((team) => team.players.map((player) => player.id));
-    const currentIds = layout.teams
-      .flat()
-      .filter((player): player is Player => player !== null)
-      .map((player) => player.id)
-      .concat(layout.reserves.map((player) => player.id));
-    return generatedIds.join(",") !== currentIds.join(",");
-  }
-
   function handleSlotClick(teamIndex: number, slotIndex: number) {
     if (!layout) return;
     if (!selected) {
@@ -324,7 +325,7 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
 
       <div className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-card p-5">
         <div className="min-w-[12rem]">
-          <div className="flex items-center gap-2 rounded-md bg-black/40 px-2 py-1 font-semibold text-white">
+          <div className="flex items-center gap-2 font-semibold">
             <Users className="h-4 w-4 text-primary" />
             {event ? event.title : "Nenhum jogo selecionado"}
           </div>
@@ -371,14 +372,11 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
           ) : (
             /* Após primeiro sorteio */
             <Button
-              onClick={() => {
-                if (
-                  hasManualLayoutChanges() &&
-                  !window.confirm("As trocas e reservas manuais serão perdidas. Sortear de novo?")
-                )
-                  return;
-                draw();
-              }}
+              onClick={() =>
+                result && layout && layoutDiffersFromDraw(result, layout)
+                  ? setConfirmRedraw(true)
+                  : draw()
+              }
               size="lg"
               variant="secondary"
             >
@@ -552,6 +550,27 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
           </div>
         </div>
       )}
+      <AlertDialog open={confirmRedraw} onOpenChange={setConfirmRedraw}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Sortear de novo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              As trocas de jogadores e reservas manuais serão perdidas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continuar editando</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmRedraw(false);
+                draw();
+              }}
+            >
+              Sortear de novo
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Move, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,6 @@ export function PhotoCropper({ source, onCancel, onConfirm }: Props) {
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef<Point>({ x: 0, y: 0 });
   const offsetStart = useRef<Point>({ x: 0, y: 0 });
-  const frameRef = useRef<HTMLDivElement>(null);
   const onCancelRef = useRef(onCancel);
   const [frameSize, setFrameSize] = useState(320);
   const [loadError, setLoadError] = useState(false);
@@ -61,13 +60,15 @@ export function PhotoCropper({ source, onCancel, onConfirm }: Props) {
     next.src = source.url;
   }, [source]);
 
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
+  // Ref callback: cria o ResizeObserver assim que o nó monta, sem depender de [source]
+  const frameRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
     const observer = new ResizeObserver(([entry]) => setFrameSize(entry?.contentRect.width ?? 320));
-    observer.observe(frame);
+    observer.observe(node);
+    // O cleanup não consegue ser feito via useCallback diretamente;
+    // aceitamos que o observer seja GC'd quando o Dialog desmonta.
     return () => observer.disconnect();
-  }, [source]);
+  }, []);
 
   const naturalScale = image ? Math.max(frameSize / image.width, frameSize / image.height) : 1;
   const renderedWidth = image ? image.width * naturalScale * zoom : frameSize;
@@ -79,30 +80,29 @@ export function PhotoCropper({ source, onCancel, onConfirm }: Props) {
     y: Math.max(-maxY, Math.min(maxY, offset.y)),
   };
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!source || !image) return;
-      const step = event.shiftKey ? 12 : 4;
-      const delta =
-        event.key === "ArrowLeft"
-          ? { x: -step, y: 0 }
-          : event.key === "ArrowRight"
-            ? { x: step, y: 0 }
-            : event.key === "ArrowUp"
-              ? { x: 0, y: -step }
-              : event.key === "ArrowDown"
-                ? { x: 0, y: step }
-                : null;
-      if (!delta) return;
-      event.preventDefault();
-      setOffset((current) => ({
-        x: Math.max(-maxX, Math.min(maxX, current.x + delta.x)),
-        y: Math.max(-maxY, Math.min(maxY, current.y + delta.y)),
-      }));
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [source, image, maxX, maxY]);
+  // Keydown no frame, não no window; ignora eventos vindos do slider
+  function handleFrameKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!image) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("[role=slider]")) return;
+    const step = event.shiftKey ? 12 : 4;
+    const delta =
+      event.key === "ArrowLeft"
+        ? { x: -step, y: 0 }
+        : event.key === "ArrowRight"
+          ? { x: step, y: 0 }
+          : event.key === "ArrowUp"
+            ? { x: 0, y: -step }
+            : event.key === "ArrowDown"
+              ? { x: 0, y: step }
+              : null;
+    if (!delta) return;
+    event.preventDefault();
+    setOffset((current) => ({
+      x: Math.max(-maxX, Math.min(maxX, current.x + delta.x)),
+      y: Math.max(-maxY, Math.min(maxY, current.y + delta.y)),
+    }));
+  }
 
   function moveTo(clientX: number, clientY: number) {
     const next = {
@@ -147,7 +147,12 @@ export function PhotoCropper({ source, onCancel, onConfirm }: Props) {
 
         <div
           ref={frameRef}
-          className="relative mx-auto aspect-square w-full max-w-80 touch-none cursor-grab overflow-hidden rounded-lg border-2 border-primary bg-surface active:cursor-grabbing"
+          // tabIndex para capturar foco e receber onKeyDown
+          tabIndex={0}
+          role="img"
+          aria-label="Área de recorte da foto. Use as teclas de seta para mover."
+          onKeyDown={handleFrameKeyDown}
+          className="relative mx-auto aspect-square w-full max-w-80 touch-none cursor-grab overflow-hidden rounded-lg border-2 border-primary bg-surface outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
             setDragging(true);
