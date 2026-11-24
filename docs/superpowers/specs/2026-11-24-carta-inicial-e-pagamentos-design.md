@@ -1,6 +1,6 @@
 # Carta no primeiro acesso, aluguel da quadra e pagamentos via Pix — Desenho
 
-Data: 2026-11-24 · Status: aguardando aprovação
+Data: 2026-11-24 · Status: aguardando aprovação do usuário
 
 ## Intenção
 
@@ -83,6 +83,9 @@ O usuário escolheu **A**.
 - Pagamento é uma **segunda lista de presença**: sem pagamento validado, não é sorteado.
 - Validação em **duas etapas**: jogador pede, admin aceita ou recusa.
 - Primeiro acesso começa pela **configuração da carta**.
+- **Reivindicar carta existente:** se o admin já criou uma carta sem dono para a
+  pessoa, ela pode escolher "Essa carta sou eu" no primeiro acesso, e o admin aprova
+  o vínculo. A carta (overall, foto, presenças, pagamentos) passa a ser dela.
 
 ## Desenho
 
@@ -153,6 +156,16 @@ só RPC.
 apenas os que têm cobrança de jogo `PAID`/`WAIVED` **ou** são mensalistas com a
 mensalidade do mês do jogo `PAID`/`WAIVED`.
 
+**Reivindicação de carta:** tabela `card_claims` (`id`, `section_id`, `player_id` →
+section_players sem dono, `user_id`, `status` `'PENDING' | 'APPROVED' | 'REJECTED'`,
+`created_at`, `reviewed_by`, `reviewed_at`). Único: um pedido `PENDING` por usuário
+por seção e um por carta. RPCs: `claim_section_card(player_id)` (membro sem carta
+própria; carta sem dono), `review_card_claim(claim_id, approve)` (admin; ao aprovar,
+define `section_players.user_id` — liberando essa troca no `section_players_guard`
+só dentro da RPC — e rejeita outros pedidos pendentes para a mesma carta),
+`cancel_card_claim(claim_id)` (o próprio). RLS: o usuário lê os próprios pedidos;
+o admin lê os da seção.
+
 ### Frontend
 
 - **`src/lib/payments.ts`** — regras puras (status, rótulos, elegibilidade para o
@@ -162,7 +175,11 @@ mensalidade do mês do jogo `PAID`/`WAIVED`.
 - **Carta no primeiro acesso** (`src/routes/index.tsx`): com seção carregada e sem
   carta própria (`section_players.user_id = auth.uid()`), renderiza uma tela
   `OnboardingCarta` com o `PlayerForm` existente, em tela cheia, sem abas. Ao salvar,
-  segue para Jogos.
+  segue para Jogos. A tela tem duas opções: **"Criar minha carta"** e, se existirem
+  cartas sem dono na seção, **"Já tem uma carta sua aqui? Escolha"**. Ao escolher,
+  a tela mostra "Aguardando o admin aprovar" (com opção de cancelar e criar uma
+  nova). Enquanto espera, o membro pode navegar no app normalmente. Admin vê os
+  pedidos na aba Seção (Aprovar / Recusar).
 - **Aba Seção:** card "Financeiro" (admin) com Pix e valores; para membros, só
   visualização da chave Pix.
 - **Elenco:** admin pode marcar/desmarcar "Mensalista" na carta (selo visível a todos).
