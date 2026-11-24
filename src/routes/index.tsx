@@ -62,7 +62,7 @@ import { withoutDialog } from "@/lib/navigation";
 // ─── Search params ────────────────────────────────────────────────────────────
 
 export type AppSearch = {
-  aba: "jogos" | "elenco" | "pagamentos" | "secao";
+  aba: "inicio" | "elenco" | "pagamentos" | "secao";
   invite?: string;
   jogo?: string;
   visao?: "presenca" | "pagamento" | "times";
@@ -94,10 +94,10 @@ function translateLegacy(raw: Record<string, unknown>): Partial<AppSearch> {
       result.id = carta;
     }
   } else if (etapa === 3) {
-    result.aba = "jogos";
+    result.aba = "inicio";
     result.visao = "presenca";
   } else if (etapa === 4) {
-    result.aba = "jogos";
+    result.aba = "inicio";
     result.visao = "times";
   }
   return result;
@@ -110,7 +110,7 @@ export function validateSearch(raw: Record<string, unknown>): AppSearch {
 
   const rawAba = raw["aba"] ?? legacy.aba;
   const aba: AppSearch["aba"] =
-    rawAba === "elenco" || rawAba === "pagamentos" || rawAba === "secao" ? rawAba : "jogos";
+    rawAba === "elenco" || rawAba === "pagamentos" || rawAba === "secao" ? rawAba : "inicio";
 
   const rawVisao = raw["visao"] ?? legacy.visao;
   const visao: AppSearch["visao"] =
@@ -199,7 +199,7 @@ export const Route = createFileRoute("/")({
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 const ABAS = [
-  { id: "jogos" as const, label: "Jogos", icon: CalendarCheck },
+  { id: "inicio" as const, label: "Início", icon: CalendarCheck },
   { id: "elenco" as const, label: "Elenco", icon: ClipboardList },
   { id: "pagamentos" as const, label: "Pagar", icon: Wallet },
   { id: "secao" as const, label: "Seção", icon: Settings },
@@ -726,7 +726,7 @@ function Index() {
                 </Button>
               </div>
             )}
-            {aba === "jogos" && (
+            {aba === "inicio" && (
               <AbaJogos
                 sectionId={section.section_id}
                 players={players}

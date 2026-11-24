@@ -19,26 +19,27 @@ function storage(): Storage {
 }
 
 describe("estado mobile — novos search params (aba/visao/dialogo/jogo/id)", () => {
-  it("retorna aba padrão 'jogos' para parâmetros ausentes", () => {
-    expect(validateSearch({})).toEqual({ aba: "jogos" });
+  it("retorna aba padrão 'inicio' para parâmetros ausentes", () => {
+    expect(validateSearch({})).toEqual({ aba: "inicio" });
   });
 
   it("aceita valores válidos de aba", () => {
     expect(validateSearch({ aba: "elenco" })).toMatchObject({ aba: "elenco" });
     expect(validateSearch({ aba: "secao" })).toMatchObject({ aba: "secao" });
-    expect(validateSearch({ aba: "jogos" })).toMatchObject({ aba: "jogos" });
+    expect(validateSearch({ aba: "inicio" })).toMatchObject({ aba: "inicio" });
+    expect(validateSearch({ aba: "jogos" })).toMatchObject({ aba: "inicio" });
   });
 
-  it("ignora aba inválida e cai em 'jogos'", () => {
-    expect(validateSearch({ aba: "invalido" })).toMatchObject({ aba: "jogos" });
+  it("ignora aba inválida e cai em 'inicio'", () => {
+    expect(validateSearch({ aba: "invalido" })).toMatchObject({ aba: "inicio" });
   });
 
   it("aceita visao válida", () => {
     expect(validateSearch({ aba: "jogos", visao: "times" })).toMatchObject({
-      aba: "jogos",
+      aba: "inicio",
       visao: "times",
     });
-    expect(validateSearch({ aba: "jogos", visao: "presenca" })).toMatchObject({
+    expect(validateSearch({ aba: "inicio", visao: "presenca" })).toMatchObject({
       visao: "presenca",
     });
   });
@@ -100,11 +101,11 @@ describe("estado mobile — compatibilidade com links antigos (etapa/carta)", ()
   });
 
   it("traduz etapa=3 para aba=jogos com visao=presenca", () => {
-    expect(validateSearch({ etapa: 3 })).toMatchObject({ aba: "jogos", visao: "presenca" });
+    expect(validateSearch({ etapa: 3 })).toMatchObject({ aba: "inicio", visao: "presenca" });
   });
 
   it("traduz etapa=4 para aba=jogos com visao=times", () => {
-    expect(validateSearch({ etapa: 4 })).toMatchObject({ aba: "jogos", visao: "times" });
+    expect(validateSearch({ etapa: 4 })).toMatchObject({ aba: "inicio", visao: "times" });
   });
 });
 
@@ -149,5 +150,16 @@ describe("aba de pagamentos", () => {
   it("aceita aba=pagamentos e visao=pagamento", () => {
     expect(validateSearch({ aba: "pagamentos" }).aba).toBe("pagamentos");
     expect(validateSearch({ aba: "jogos", visao: "pagamento" }).visao).toBe("pagamento");
+  });
+});
+
+describe("links antigos de jogos", () => {
+  it("abre o detalhe do jogo a partir de aba=jogos", () => {
+    const id = "123e4567-e89b-12d3-a456-426614174000";
+    expect(validateSearch({ aba: "jogos", jogo: id, visao: "pagamento" })).toEqual({
+      aba: "inicio",
+      jogo: id,
+      visao: "pagamento",
+    });
   });
 });
