@@ -6,4 +6,5 @@
 - A seção e os membros são geridos no banco via Supabase; a autenticação e permissões ficam no servidor/DB.
 - Fotos de jogador são redimensionadas no navegador e armazenadas em bucket privado; `photo_url` guarda o caminho do objeto. Buckets públicos não devem ser usados.
 - O enquadramento das fotos é feito no navegador em `PhotoCropper.tsx`, com saída quadrada de 512px e preservação de transparência em PNG.
+- Regras de pagamento, valores em centavos e payload Pix (BR Code) ficam em `src/lib/payments.ts`; status de pagamento, mensalistas, financeiro da seção e vínculo de carta só mudam por RPC no banco, e a lista de quem pode ser sorteado vem de `get_event_draw_eligible`.
 - Novas migrations ficam em `supabase/migrations` com timestamp posterior ao último arquivo; RLS e validações sensíveis devem ser feitas no banco, nunca somente na UI.

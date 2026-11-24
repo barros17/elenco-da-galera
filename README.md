@@ -8,6 +8,12 @@ Aplicativo para gerir seções, jogadores e sorteios equilibrados com autentica�
 - Jogos com modalidades fixas e estilos personalizados por seção, com confirmação de presença
 - Administração da lista de presença e sorteio apenas entre jogadores confirmados
 - Dois times equilibrados em campos com escalações editáveis e reservas
+- Primeiro acesso começa pela carta: o jogador cria a própria carta ou reivindica uma criada pelo admin ("Essa sou eu"), com aprovação do admin
+- Financeiro da seção: chave Pix, aluguel da quadra, mensalidade e valor avulso padrão
+- Jogos cobrados ou grátis; mensalistas pagam por mês, avulsos pagam por jogo
+- Pagamento via Pix (QR Code e copia e cola gerados no navegador) com validação em duas etapas: o jogador pede, o admin aceita ou recusa
+- Em jogo cobrado, só entra no sorteio quem está confirmado e com pagamento validado (ou liberado pelo admin)
+- Aba Pagamentos com fila de validação, geração de mensalidades e resumo arrecadado × aluguel
 - Supabase como autenticação, banco e RLS
 - Fotos redimensionadas no navegador e armazenadas em bucket privado; `photo_url` guarda o caminho do objeto
 
