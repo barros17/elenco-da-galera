@@ -40,13 +40,20 @@ export async function listMyCardClaims(sectionId: string, userId: string): Promi
   return data;
 }
 
-export async function listSectionCardClaims(sectionId: string): Promise<CardClaim[]> {
-  const { data, error } = await supabase
-    .from("card_claims")
-    .select(CLAIM_COLUMNS)
-    .eq("section_id", sectionId)
-    .eq("status", "PENDING")
-    .order("created_at", { ascending: true });
+export type SectionCardClaim = {
+  id: string;
+  player_id: string;
+  user_id: string;
+  created_at: string;
+  requester_name: string;
+  player_name: string;
+};
+
+/** Pedidos pendentes da seção (só admin), com o nome da conta de quem pediu. */
+export async function listSectionCardClaims(sectionId: string): Promise<SectionCardClaim[]> {
+  const { data, error } = await supabase.rpc("list_section_card_claims", {
+    p_section_id: sectionId,
+  });
   if (error) throw error;
   return data;
 }

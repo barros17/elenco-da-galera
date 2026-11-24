@@ -21,6 +21,7 @@ import { SectionHubSemSecao } from "@/components/SectionHubSemSecao";
 import { OnboardingCarta } from "@/components/OnboardingCarta";
 import { cancelCardClaim, claimCard, listMyCardClaims } from "@/lib/card-claim-queries";
 import { needsCardOnboarding } from "@/lib/card-claims";
+import { setPlayerMonthly } from "@/lib/payment-queries";
 import {
   createPlayer,
   deletePlayer,
@@ -390,6 +391,25 @@ function Index() {
     },
   });
 
+  const monthlyMutation = useMutation({
+    mutationFn: (player: Player) => setPlayerMonthly(player.id, !player.is_monthly),
+    onSuccess: async (_data, player) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["players"] }),
+        queryClient.invalidateQueries({ queryKey: ["payments"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-payments"] }),
+        queryClient.invalidateQueries({ queryKey: ["draw-eligible"] }),
+      ]);
+      toast.success(
+        player.is_monthly
+          ? `${player.name} não é mais mensalista.`
+          : `${player.name} agora é mensalista.`,
+      );
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Não foi possível alterar."),
+  });
+
   async function handleSubmitPlayerById(id: string | null, input: PlayerInput): Promise<Player> {
     if (!section) throw new Error("Entre ou crie uma seção antes de cadastrar seu jogador.");
     const target = id ? (players.find((p) => p.id === id) ?? null) : null;
@@ -708,6 +728,7 @@ function Index() {
                 isAdmin={isAdmin}
                 search={search}
                 onDelete={(p) => removeMutation.mutate(p.id)}
+                {...(isAdmin ? { onToggleMonthly: (p: Player) => monthlyMutation.mutate(p) } : {})}
                 onSubmitPlayer={handleSubmitPlayerById}
                 onNavigate={(params) =>
                   void navigate({ search: (prev) => ({ ...prev, ...params }) })

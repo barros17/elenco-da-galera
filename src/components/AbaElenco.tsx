@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { MoreHorizontal, Plus, Search, Trash2, Pencil } from "lucide-react";
+import { CalendarCheck2, MoreHorizontal, Plus, Search, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,17 @@ type Props = {
   onNavigate: (params: Partial<AppSearch>) => void;
   onCloseDialog: () => void;
   draftKeyPrefix?: string;
+  /** Só admin: marca/desmarca a carta como mensalista. */
+  onToggleMonthly?: (player: Player) => void;
 };
+
+function MonthlyBadge() {
+  return (
+    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+      Mensalista
+    </span>
+  );
+}
 
 export function AbaElenco({
   players,
@@ -49,6 +59,7 @@ export function AbaElenco({
   onNavigate,
   onCloseDialog,
   draftKeyPrefix,
+  onToggleMonthly,
 }: Props) {
   const [query, setQuery] = useState("");
   const [posFilter, setPosFilter] = useState<string>("Todos");
@@ -223,7 +234,8 @@ export function AbaElenco({
                   overall={player.overall}
                 />
                 {canManage ? (
-                  <div className="flex justify-end">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>{player.is_monthly && <MonthlyBadge />}</span>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
@@ -239,6 +251,12 @@ export function AbaElenco({
                           <Pencil className="mr-2 h-4 w-4" />
                           Editar
                         </DropdownMenuItem>
+                        {isAdmin && onToggleMonthly && (
+                          <DropdownMenuItem onClick={() => onToggleMonthly(player)}>
+                            <CalendarCheck2 className="mr-2 h-4 w-4" />
+                            {player.is_monthly ? "Tirar de mensalista" : "Marcar como mensalista"}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
                           onClick={() => setPendingDelete(player)}
@@ -250,7 +268,8 @@ export function AbaElenco({
                     </DropdownMenu>
                   </div>
                 ) : (
-                  <p className="py-1 text-center text-xs text-muted-foreground">
+                  <p className="flex items-center justify-center gap-2 py-1 text-center text-xs text-muted-foreground">
+                    {player.is_monthly && <MonthlyBadge />}
                     {player.user_id ? "Jogador de outro usuário" : "Adicionado pelo admin"}
                   </p>
                 )}

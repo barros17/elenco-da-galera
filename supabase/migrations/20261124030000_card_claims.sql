@@ -171,3 +171,41 @@ end;
 $$;
 revoke all on function public.review_card_claim(uuid, boolean) from public, anon;
 grant execute on function public.review_card_claim(uuid, boolean) to authenticated;
+
+-- Pedidos pendentes da seção com o nome da conta de quem pediu (o membro ainda não tem carta).
+create or replace function public.list_section_card_claims(p_section_id uuid)
+returns table (
+  id uuid,
+  player_id uuid,
+  user_id uuid,
+  created_at timestamptz,
+  requester_name text,
+  player_name text
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null or not public.is_section_admin(p_section_id) then
+    raise exception 'Somente o administrador pode ver os pedidos de carta.' using errcode = '42501';
+  end if;
+  return query
+    select c.id, c.player_id, c.user_id, c.created_at,
+      coalesce(
+        nullif(u.raw_user_meta_data ->> 'full_name', ''),
+        nullif(u.raw_user_meta_data ->> 'name', ''),
+        u.email,
+        'Participante'
+      )::text,
+      sp.name
+    from public.card_claims c
+    join auth.users u on u.id = c.user_id
+    join public.section_players sp on sp.id = c.player_id
+    where c.section_id = p_section_id and c.status = 'PENDING'
+    order by c.created_at;
+end;
+$$;
+revoke all on function public.list_section_card_claims(uuid) from public, anon;
+grant execute on function public.list_section_card_claims(uuid) to authenticated;

@@ -447,6 +447,17 @@ export type Database = {
           photo_url: string | null;
         }[];
       };
+      list_section_card_claims: {
+        Args: { p_section_id: string };
+        Returns: {
+          id: string;
+          player_id: string;
+          user_id: string;
+          created_at: string;
+          requester_name: string;
+          player_name: string;
+        }[];
+      };
       claim_section_card: { Args: { p_player_id: string }; Returns: string };
       cancel_card_claim: { Args: { p_claim_id: string }; Returns: undefined };
       review_card_claim: { Args: { p_claim_id: string; p_approve: boolean }; Returns: undefined };

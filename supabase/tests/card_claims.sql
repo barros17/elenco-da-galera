@@ -14,6 +14,7 @@ begin
   insert into auth.users (id, aud, role, email, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
   select id, 'authenticated', 'authenticated', id::text || '@claims-test.invalid', now(), now(), '{}', '{}'
   from unnest(array[admin_id, newbie_id, second_id, owner_id]) as id;
+  update auth.users set raw_user_meta_data = '{"full_name":"Novato Silva"}' where id = newbie_id;
 
   insert into public.sections (name, created_by) values ('Seção cartas', admin_id) returning id into v_section;
   insert into public.section_members (section_id, user_id)
@@ -100,6 +101,13 @@ begin
   end;
   if not v_failed then raise exception 'Só um pedido pendente por carta.'; end if;
 
+  v_failed := false;
+  begin
+    perform * from public.list_section_card_claims(v_section);
+  exception when undefined_function or undefined_column then raise; when others then v_failed := true;
+  end;
+  if not v_failed then raise exception 'Membro não deveria listar pedidos da seção.'; end if;
+
   -- Segundo não vê o pedido do novato
   select count(*) into v_count from public.card_claims where id = v_claim;
   if v_count <> 0 then raise exception 'Pedido alheio não deveria ser visível.'; end if;
@@ -122,6 +130,9 @@ begin
 
   -- Admin vê e aprova
   perform set_config('request.jwt.claim.sub', current_setting('t.admin'), true);
+  select count(*) into v_count from public.list_section_card_claims(v_section)
+  where id = v_claim and requester_name = 'Novato Silva' and player_name = 'Pedro';
+  if v_count <> 1 then raise exception 'Admin deveria ver o nome de quem pediu.'; end if;
   select count(*) into v_count from public.card_claims where section_id = v_section and status = 'PENDING';
   if v_count <> 1 then raise exception 'Admin deveria ver 1 pedido pendente, viu %', v_count; end if;
   perform public.review_card_claim(v_claim, true);

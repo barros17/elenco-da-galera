@@ -32,6 +32,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { GameStylesPanel } from "@/components/GameStylesPanel";
+import { FinanceiroSecao } from "@/components/FinanceiroSecao";
+import { PedidosCarta } from "@/components/PedidosCarta";
 import {
   deleteSection,
   getSectionMembers,
@@ -160,6 +162,8 @@ export function AbaSecao({ section, search, onChanged, onNavigate, onCloseDialog
         </p>
       </div>
 
+      {section.is_admin && <PedidosCarta sectionId={section.section_id} onChanged={onChanged} />}
+
       {/* ── Convite ─────────────────────────────────────────────────────────── */}
       <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
         <h3 className="font-display text-base font-bold uppercase tracking-wide text-foreground">
@@ -186,6 +190,8 @@ export function AbaSecao({ section, search, onChanged, onNavigate, onCloseDialog
           )}
         </div>
       </div>
+
+      <FinanceiroSecao sectionId={section.section_id} isAdmin={section.is_admin} />
 
       {/* ── Participantes ─────────────────────────────────────────────────── */}
       <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
