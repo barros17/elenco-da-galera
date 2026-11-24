@@ -20,7 +20,13 @@ import { AbaJogos } from "@/components/AbaJogos";
 import { AbaPagamentos } from "@/components/AbaPagamentos";
 import { SectionHubSemSecao } from "@/components/SectionHubSemSecao";
 import { OnboardingCarta } from "@/components/OnboardingCarta";
-import { cancelCardClaim, claimCard, listMyCardClaims } from "@/lib/card-claim-queries";
+import {
+  cancelCardClaim,
+  claimCard,
+  listMyCardClaims,
+  listSectionCardClaims,
+} from "@/lib/card-claim-queries";
+import { AbaInicio } from "@/components/inicio/AbaInicio";
 import { needsCardOnboarding } from "@/lib/card-claims";
 import { getEventDrawEligible, listSectionPayments, setPlayerMonthly } from "@/lib/payment-queries";
 import { getSectionFinance } from "@/lib/sections";
@@ -51,6 +57,7 @@ import {
   cancelFootballEvent,
   createFootballEvent,
   deleteFootballEvent,
+  listAttendanceForEvents,
   listEventAttendance,
   listSectionEvents,
   reactivateFootballEvent,
@@ -308,6 +315,12 @@ function Index() {
     session && section && playersQuery.isSuccess && myClaimsQuery.isSuccess
       ? needsCardOnboarding(players, session.user.id, myClaims)
       : "none";
+  const adminClaimsQuery = useQuery({
+    queryKey: ["card-claims", section?.section_id, "admin"],
+    queryFn: () => listSectionCardClaims(section!.section_id),
+    enabled: !!session && !!section?.is_admin,
+    refetchInterval: 30_000,
+  });
   const unclaimedPlayers = useMemo(() => players.filter((p) => p.user_id === null), [players]);
 
   const eventsQuery = useQuery({
@@ -317,6 +330,15 @@ function Index() {
     refetchInterval: 15_000,
   });
   const events = eventsQuery.data ?? [];
+
+  const eventIdsKey = useMemo(() => events.map((e) => e.id).join(","), [events]);
+  const sectionAttendanceQuery = useQuery({
+    queryKey: ["section-attendance", section?.section_id, eventIdsKey],
+    queryFn: () => listAttendanceForEvents(eventIdsKey ? eventIdsKey.split(",") : []),
+    enabled: !!session && !!section && eventsQuery.isSuccess,
+    refetchInterval: 15_000,
+  });
+  const sectionAttendance = sectionAttendanceQuery.data ?? EMPTY_ATTENDANCE;
 
   const selectedEventId = search.jogo ?? null;
 
@@ -704,7 +726,7 @@ function Index() {
         ) : (
           /* ── Abas ────────────────────────────────────────────────────────── */
           <>
-            {pendingClaim && (
+            {pendingClaim && aba !== "inicio" && (
               <div
                 role="status"
                 className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-foreground"
@@ -726,7 +748,50 @@ function Index() {
                 </Button>
               </div>
             )}
-            {aba === "inicio" && (
+            {aba === "inicio" && !selectedEventId && search.dialogo !== "novo-jogo" && (
+              <AbaInicio
+                players={players}
+                currentUserId={session.user.id}
+                isAdmin={isAdmin}
+                events={events}
+                eventsLoading={eventsQuery.isLoading}
+                eventsError={eventsQuery.isError}
+                attendance={sectionAttendance}
+                payments={payments}
+                finance={financeQuery.data}
+                pendingClaimPlayer={
+                  pendingClaim
+                    ? (players.find((p) => p.id === pendingClaim.player_id) ?? null)
+                    : null
+                }
+                pendingValidationCount={payments.filter((p) => p.status === "REQUESTED").length}
+                pendingCardClaimsCount={adminClaimsQuery.data?.length ?? 0}
+                onRespond={async (eventId, playerId, status) => {
+                  await updateEventAttendance(eventId, playerId, status);
+                  await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ["section-attendance"] }),
+                    queryClient.invalidateQueries({ queryKey: ["event-attendance", eventId] }),
+                  ]);
+                  await refreshPayments();
+                }}
+                onOpenEvent={setSelectedEventId}
+                onNewEvent={() =>
+                  void navigate({ search: (prev) => ({ ...prev, dialogo: "novo-jogo" }) })
+                }
+                onEditCard={() => {
+                  const own = players.find((p) => p.user_id === session.user.id);
+                  if (!own) return;
+                  void navigate({
+                    search: { aba: "elenco", dialogo: "editar-jogador", id: own.id },
+                  });
+                }}
+                onCancelClaim={() => pendingClaim && void handleCancelClaim(pendingClaim.id)}
+                onPaymentsChanged={refreshPayments}
+                onGoTo={goToAba}
+              />
+            )}
+
+            {aba === "inicio" && (selectedEventId || search.dialogo === "novo-jogo") && (
               <AbaJogos
                 sectionId={section.section_id}
                 players={players}
@@ -771,6 +836,7 @@ function Index() {
                 onSetAttendance={async (eventId, playerId, status: AttendanceStatus) => {
                   await updateEventAttendance(eventId, playerId, status);
                   await queryClient.invalidateQueries({ queryKey: ["event-attendance", eventId] });
+                  await queryClient.invalidateQueries({ queryKey: ["section-attendance"] });
                   await refreshPayments();
                 }}
                 onNavigate={(params) =>

@@ -1,0 +1,57 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import { PixPagamento } from "@/components/PixPagamento";
+import { requestPaymentValidation } from "@/lib/payment-queries";
+import type { SectionFinance } from "@/lib/sections";
+
+export type PagarTarget = {
+  paymentId: string;
+  amountCents: number;
+  monthly: boolean;
+  title: string;
+};
+
+type Props = {
+  target: PagarTarget | null;
+  finance: SectionFinance | undefined;
+  onClose: () => void;
+  onRequested: () => Promise<void>;
+};
+
+/** Folha de pagamento: Pix (QR + copia e cola) e "Já paguei". */
+export function PagarSheet({ target, finance, onClose, onRequested }: Props) {
+  const [busy, setBusy] = useState(false);
+
+  async function request() {
+    if (!target) return;
+    setBusy(true);
+    try {
+      await requestPaymentValidation(target.paymentId);
+      await onRequested();
+      toast.success("Pedido enviado. O admin vai confirmar o recebimento.");
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar o pedido.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ResponsiveDialog
+      open={target !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={target?.monthly ? "Pagar mensalidade" : "Pagar jogo"}
+      description={target?.title ?? ""}
+      footer={
+        <Button type="button" className="w-full" disabled={busy} onClick={() => void request()}>
+          {busy ? "Enviando..." : "Já paguei, pedir validação"}
+        </Button>
+      }
+    >
+      {target && <PixPagamento finance={finance} amountCents={target.amountCents} />}
+    </ResponsiveDialog>
+  );
+}

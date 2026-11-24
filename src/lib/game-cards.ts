@@ -155,3 +155,14 @@ export function needsDropOutWarning(state: GameCardState): boolean {
   const p = state.payment;
   return (p?.kind === "requested" || p?.kind === "paid") && !p.monthly;
 }
+
+const WEEKDAY = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
+const DAY = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
+const HOUR = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+/** "Sáb 29/11 · 20:00" */
+export function formatGameWhen(iso: string): string {
+  const date = new Date(iso);
+  const weekday = WEEKDAY.format(date).replace(".", "");
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${DAY.format(date)} · ${HOUR.format(date)}`;
+}

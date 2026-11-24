@@ -59,6 +59,21 @@ export async function listEventAttendance(eventId: string): Promise<EventAttenda
   }));
 }
 
+/** Presença de vários jogos de uma vez (para os cartões da tela Início). */
+export async function listAttendanceForEvents(eventIds: string[]): Promise<EventAttendance[]> {
+  if (eventIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("event_attendance")
+    .select("id, event_id, player_id, status, waitlist_position, responded_at, responded_by")
+    .in("event_id", eventIds);
+
+  if (error) throw error;
+  return data.map((row) => ({
+    ...row,
+    status: normalizeAttendanceStatus(row.status),
+  }));
+}
+
 export async function createFootballEvent(event: NewFootballEvent): Promise<string> {
   const { data, error } = await supabase.rpc("create_section_event", {
     p_section_id: event.section_id,

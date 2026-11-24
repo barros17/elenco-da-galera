@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildGameCardState,
+  formatGameWhen,
   buildPlayerRows,
   needsDropOutWarning,
   splitHomeEvents,
@@ -334,5 +335,11 @@ describe("buildPlayerRows", () => {
       eligibleIds: new Set(),
     });
     expect(rows[0]!.status.payment).toEqual({ kind: "free" });
+  });
+});
+
+describe("formatGameWhen", () => {
+  it("formats weekday, day and hour", () => {
+    expect(formatGameWhen(new Date(2026, 10, 29, 20, 0).toISOString())).toBe("Dom 29/11 · 20:00");
   });
 });
