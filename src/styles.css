@@ -37,6 +37,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-solid: var(--destructive-solid);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -79,7 +80,15 @@
 
 :root {
   --app-header-height: 3.25rem;
+  --bottom-nav-height: 3.5rem;
+  --safe-bottom: env(safe-area-inset-bottom);
   --radius: 0.75rem;
+
+  /* Altura dos controles — mobile-first ≥44px (toque mínimo) */
+  --control-h-sm: 2.75rem;   /* 44px */
+  --control-h-md: 2.75rem;   /* 44px */
+  --control-h-lg: 3.25rem;   /* 52px */
+  --control-h-icon: 2.75rem; /* 44px */
 
   --background: oklch(0.14 0 0);
   --foreground: oklch(0.97 0 0);
@@ -105,7 +114,8 @@
   --muted-foreground: oklch(0.7 0 0);
   --accent: oklch(0.86 0.17 95);
   --accent-foreground: oklch(0.16 0 0);
-  --destructive: oklch(0.48 0.18 24);
+  --destructive: oklch(0.72 0.16 24);
+  --destructive-solid: oklch(0.48 0.18 24);
   --destructive-foreground: oklch(0.98 0 0);
 
   --border: oklch(0.32 0 0);
@@ -361,6 +371,16 @@
   }
 }
 
+/* Altura dos controles — override desktop (≥768px) */
+@media (min-width: 768px) {
+  :root {
+    --control-h-sm: 2.25rem;   /* 36px */
+    --control-h-md: 2.5rem;    /* 40px */
+    --control-h-lg: 2.75rem;   /* 44px */
+    --control-h-icon: 2.25rem; /* 36px */
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -408,15 +428,6 @@
     font-family: var(--font-display);
     text-transform: uppercase;
     letter-spacing: 0.02em;
-  }
-}
-
-@container (max-width: 22rem) {
-  .slot-detail {
-    display: none;
-  }
-  .slot-compact {
-    display: inline;
   }
 }
 

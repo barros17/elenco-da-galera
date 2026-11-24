@@ -108,7 +108,7 @@ export function PlayerCard({
           <div
             className={cn(
               "flex items-center justify-center gap-1 font-bold uppercase opacity-80",
-              size === "sm" ? "text-[0.68rem]" : "text-[0.68rem]",
+              "text-[0.68rem]",
             )}
           >
             <span>Perna ruim</span>

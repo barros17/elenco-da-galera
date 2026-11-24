@@ -439,7 +439,7 @@ export function GameStylesPanel({ sectionId, isAdmin, search, onNavigate, onClos
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setPendingDelete(null)}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90"
               disabled={mutations.remove.isPending}
               onClick={(event) => {
                 event.preventDefault();

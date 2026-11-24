@@ -510,14 +510,14 @@ export function AbaJogos({
 
             {/* Jogos anteriores */}
             {pastEvents.length > 0 && (
-              <Collapsible open={canceledOpen} onOpenChange={setCanceledOpen}>
+              <Collapsible open={pastOpen} onOpenChange={setPastOpen}>
                 <CollapsibleTrigger asChild>
                   <button
                     type="button"
                     className="flex w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <span>Anteriores ({pastEvents.length})</span>
-                    {canceledOpen ? (
+                    {pastOpen ? (
                       <ChevronUp className="h-4 w-4" />
                     ) : (
                       <ChevronDown className="h-4 w-4" />
@@ -540,14 +540,14 @@ export function AbaJogos({
               </Collapsible>
             )}
             {canceledEvents.length > 0 && (
-              <Collapsible open={pastOpen} onOpenChange={setPastOpen}>
+              <Collapsible open={canceledOpen} onOpenChange={setCanceledOpen}>
                 <CollapsibleTrigger asChild>
                   <button
                     type="button"
                     className="flex w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <span>Cancelados ({canceledEvents.length})</span>
-                    {pastOpen ? (
+                    {canceledOpen ? (
                       <ChevronUp className="h-4 w-4" />
                     ) : (
                       <ChevronDown className="h-4 w-4" />
@@ -843,7 +843,7 @@ export function AbaJogos({
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90"
               onClick={(event) => {
                 event.preventDefault();
                 void runPendingAction();

@@ -289,7 +289,7 @@ export function AbaElenco({
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setPendingDelete(null)}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90"
               onClick={(event) => {
                 event.preventDefault();
                 if (pendingDelete) {

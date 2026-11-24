@@ -3,6 +3,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, ClipboardList, LogOut, Settings, User } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Toaster } from "@/components/ui/sonner";
 import {
   DropdownMenu,
@@ -458,7 +460,7 @@ function Index() {
     <div className="min-h-dvh">
       <Toaster
         position="bottom-center"
-        offset={{ bottom: "calc(4rem + env(safe-area-inset-bottom))" }}
+        offset={{ bottom: "calc(var(--bottom-nav-height) + var(--safe-bottom))" }}
       />
 
       {/* ── Cabeçalho fixo ────────────────────────────────────────────────────── */}
@@ -468,9 +470,10 @@ function Index() {
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
           {/* Logo + nome da seção (toque vai para aba Seção) */}
-          <button
+          <Button
             type="button"
-            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            variant="ghost"
+            className="h-11 min-w-0 flex-1 justify-start px-2 md:h-10"
             onClick={() => {
               if (session && hasSection) goToAba("secao");
             }}
@@ -499,19 +502,17 @@ function Index() {
                 <span className="text-primary"> DA GALERA</span>
               </span>
             )}
-          </button>
+          </Button>
 
           {/* Menu da conta */}
           {session && !authLoading && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card transition-colors hover:border-primary/50 md:h-8 md:w-8"
+                <IconButton
+                  icon={<User className="h-4 w-4 text-muted-foreground" />}
                   aria-label="Menu da conta"
-                >
-                  <User className="h-4 w-4 text-muted-foreground" />
-                </button>
+                  className="shrink-0 rounded-full border border-border bg-card hover:border-primary/50"
+                />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 {session.user.email && (
@@ -539,8 +540,10 @@ function Index() {
       <main
         className={cn(
           "mx-auto max-w-6xl min-w-0 px-[max(1rem,env(safe-area-inset-left))] py-6 pr-[max(1rem,env(safe-area-inset-right))]",
-          // padding inferior: barra de abas fixas no mobile (md:) + safe area
-          session && hasSection ? "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8" : "pb-8",
+          // padding inferior: barra de abas fixas no mobile + safe area via variáveis
+          session && hasSection
+            ? "pb-[calc(var(--bottom-nav-height)+var(--safe-bottom)+1rem)] md:pb-8"
+            : "pb-8",
         )}
       >
         {authLoading ? (
@@ -683,19 +686,21 @@ function Index() {
                 const Icon = a.icon;
                 const active = aba === a.id;
                 return (
-                  <button
+                  <Button
                     key={a.id}
                     type="button"
+                    variant="ghost"
+                    size="default"
                     aria-current={active ? "page" : undefined}
                     onClick={() => goToAba(a.id)}
                     className={cn(
-                      "flex min-h-[3rem] flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 text-xs font-bold uppercase tracking-wide transition-colors",
+                      "h-[var(--bottom-nav-height)] flex-1 flex-col gap-0.5 rounded-none px-2 py-2 text-xs font-bold uppercase tracking-wide",
                       active ? "text-primary" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <Icon className="h-5 w-5" />
                     <span>{a.label}</span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -711,13 +716,14 @@ function Index() {
                 const Icon = a.icon;
                 const active = aba === a.id;
                 return (
-                  <button
+                  <Button
                     key={a.id}
                     type="button"
+                    size="sm"
                     aria-current={active ? "page" : undefined}
                     onClick={() => goToAba(a.id)}
                     className={cn(
-                      "flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-bold uppercase tracking-wide transition-all",
+                      "gap-2 rounded-lg border px-4 text-sm font-bold uppercase tracking-wide",
                       active
                         ? "border-primary bg-primary text-primary-foreground shadow-glow-gold"
                         : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground",
@@ -725,7 +731,7 @@ function Index() {
                   >
                     <Icon className="h-4 w-4" />
                     {a.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -767,14 +773,9 @@ function LoginScreen({ onSignIn, loading }: { onSignIn: () => void; loading: boo
       <p className="mt-3 text-sm text-muted-foreground">
         Cartas para a galera e times equilibrados sem discussão.
       </p>
-      <button
-        type="button"
-        onClick={onSignIn}
-        disabled={loading}
-        className="mt-6 w-full rounded-xl bg-primary px-4 py-3 font-display text-sm font-bold uppercase tracking-wide text-primary-foreground transition-opacity hover:opacity-90"
-      >
+      <Button type="button" onClick={onSignIn} disabled={loading} size="lg" className="mt-6 w-full">
         {loading ? "Abrindo login..." : "Continuar com Google"}
-      </button>
+      </Button>
     </section>
   );
 }
@@ -783,13 +784,9 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
   return (
     <div className="py-12 text-center">
       <p className="text-sm text-destructive">{message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 text-sm font-semibold text-primary underline"
-      >
+      <Button type="button" variant="link" onClick={onRetry} className="mt-3">
         Tentar novamente
-      </button>
+      </Button>
     </div>
   );
 }
