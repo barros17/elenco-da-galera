@@ -4,21 +4,15 @@ import { flushSync } from "react-dom";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FootballPitch } from "@/components/FootballPitch";
-import { PlayerPhoto } from "@/components/PlayerPhoto";
+import { FifaPitch } from "@/components/campo/FifaPitch";
+import { TeamHeader } from "@/components/campo/TeamHeader";
+import { Bench } from "@/components/campo/Bench";
+import { ExportBoard } from "@/components/campo/ExportBoard";
 import { MODALITY_LABELS, type FootballEvent } from "@/lib/events";
 import type { Player } from "@/lib/players";
 import { buildFormation } from "@/lib/team-formations";
 import { missingConfirmedPlayers } from "@/lib/game-style-utils";
-import {
-  DEFAULT_COLOR,
-  TEAM_COLORS,
-  balanceScore,
-  generateTeams,
-  teamAvg,
-  teamSum,
-} from "@/lib/team-balancer";
+import { balanceScore, generateTeams } from "@/lib/team-balancer";
 import { createInitialLineup, movePlayerToReserves, movePlayerToSlot } from "@/lib/team-formations";
 import { layoutDiffersFromDraw } from "@/lib/team-layout";
 import {
@@ -412,50 +406,36 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
             </Button>
           </div>
 
-          <div ref={boardRef} className="space-y-5 rounded-2xl bg-background p-4">
+          <div className="space-y-5 rounded-2xl bg-background p-4">
             <div className="grid gap-8 xl:grid-cols-2">
               {currentTeams.map((team, teamIndex) => {
                 const originalName = result.teams[teamIndex]?.name ?? team.name;
-                const color = TEAM_COLORS[originalName] ?? DEFAULT_COLOR;
                 return (
                   <section
                     key={teamIndex}
-                    className="space-y-4 rounded-2xl border border-border p-4"
-                    style={{
-                      backgroundImage: `linear-gradient(135deg, ${color.from}, ${color.to})`,
-                    }}
+                    className="overflow-hidden rounded-2xl border border-border bg-card"
                   >
-                    <div className="flex flex-wrap items-center gap-3 rounded-md bg-black/40 px-2 py-1 text-white">
-                      <Input
-                        value={names[teamIndex] ?? team.name}
-                        onChange={(event) =>
-                          setDrawState((current) =>
-                            current
-                              ? {
-                                  ...current,
-                                  names: current.names.map((name, index) =>
-                                    index === teamIndex ? event.target.value : name,
-                                  ),
-                                }
-                              : current,
-                          )
-                        }
-                        className="h-auto w-auto max-w-[18rem] min-w-[10rem] border-0 bg-transparent px-0 font-display text-2xl font-bold tracking-wide uppercase shadow-none focus-visible:ring-0"
-                        style={{ color: "#fff" }}
-                        aria-label={`Nome do time ${teamIndex + 1}`}
-                      />
-                      <div className="ml-auto flex gap-4 font-display text-xs tracking-widest text-white uppercase">
-                        <span>
-                          Média <strong className="text-base">{teamAvg(team)}</strong>
-                        </span>
-                        <span>
-                          Total <strong className="text-base">{teamSum(team)}</strong>
-                        </span>
-                      </div>
-                    </div>
-                    <FootballPitch
+                    <TeamHeader
                       teamIndex={teamIndex}
-                      teamName={names[teamIndex] ?? team.name}
+                      team={{ name: team.name, players: team.players }}
+                      name={names[teamIndex] ?? team.name}
+                      originalName={originalName}
+                      formation={formation.format}
+                      onNameChange={(name) =>
+                        setDrawState((current) =>
+                          current
+                            ? {
+                                ...current,
+                                names: current.names.map((existingName, index) =>
+                                  index === teamIndex ? name : existingName,
+                                ),
+                              }
+                            : current,
+                        )
+                      }
+                    />
+                    <FifaPitch
+                      teamIndex={teamIndex}
                       slots={formation.slots}
                       lineup={layout.teams[teamIndex] ?? []}
                       selectedSlot={
@@ -469,85 +449,42 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
                       }
                       onSlotDrop={moveSelectedToSlot}
                       onDragEnd={() => setSelected(null)}
-                      showTeamName={false}
                     />
                   </section>
                 );
               })}
             </div>
 
-            <section
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
+            <Bench
+              reserves={layout.reserves}
+              selectedReserveIndex={selected?.type === "reserve" ? selected.reserveIndex : null}
+              onReserveClick={handleReserveClick}
+              onReserveDragStart={(reserveIndex, event) => {
+                event.dataTransfer.setData("text/plain", `reserve:${reserveIndex}`);
+                event.dataTransfer.effectAllowed = "move";
+                setSelected({ type: "reserve", reserveIndex });
+              }}
+              onReserveDragEnd={() => setSelected(null)}
+              onSendSelectedToReserves={sendSelectedToReserves}
+              canSendSelected={selected?.type === "field"}
+              onDropToReserves={(dropEvent) => {
+                dropEvent.preventDefault();
                 sendSelectedToReserves();
               }}
-              className="rounded-2xl border border-dashed border-border px-5 py-4"
-            >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-xl text-muted-foreground">Reservas</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Selecione uma reserva e depois uma posição vazia ou ocupada.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={selected?.type !== "field"}
-                  onClick={sendSelectedToReserves}
-                >
-                  Mandar selecionado para reservas
-                </Button>
-              </div>
-              {layout.reserves.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {layout.reserves.map((player, reserveIndex) => (
-                    <button
-                      key={player.id}
-                      type="button"
-                      draggable
-                      onClick={() => handleReserveClick(reserveIndex)}
-                      onDragStart={(event) => {
-                        event.dataTransfer.setData("text/plain", `reserve:${reserveIndex}`);
-                        event.dataTransfer.effectAllowed = "move";
-                        setSelected({ type: "reserve", reserveIndex });
-                      }}
-                      onDragEnd={() => setSelected(null)}
-                      aria-pressed={
-                        selected?.type === "reserve" && selected.reserveIndex === reserveIndex
-                      }
-                      className={`flex w-full max-w-48 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm text-foreground ${
-                        selected?.type === "reserve" && selected.reserveIndex === reserveIndex
-                          ? "border-primary bg-primary/10"
-                          : "border-border bg-card hover:border-primary/50"
-                      }`}
-                    >
-                      <PlayerPhoto
-                        photoUrl={player.photo_url}
-                        alt=""
-                        ariaHidden
-                        className="h-8 w-8 rounded-full object-cover"
-                        fallback={
-                          <span className="grid h-8 w-8 place-items-center rounded-full bg-muted font-bold">
-                            {player.overall}
-                          </span>
-                        }
-                      />
-                      <span className="min-w-0 flex-1 truncate font-semibold">{player.name}</span>
-                      <span className="text-xs text-primary">{player.position}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Não há reservas. Você também pode enviar um jogador do campo para abrir uma
-                  posição.
-                </p>
-              )}
-            </section>
+            />
           </div>
+          {event && (
+            <ExportBoard
+              ref={boardRef}
+              event={event}
+              teams={currentTeams}
+              layouts={layout.teams}
+              reserves={layout.reserves}
+              slots={formation.slots}
+              formation={formation.format}
+              originalNames={result.teams.map((team) => team.name)}
+            />
+          )}
         </div>
       )}
       <AlertDialog open={confirmRedraw} onOpenChange={setConfirmRedraw}>
