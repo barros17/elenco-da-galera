@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Switch } from "@/components/ui/switch";
-import { formatCents, formatDateTimeLabel, parseBRLToCents } from "@/lib/payments";
+import { formatCents, parseBRLToCents } from "@/lib/payments";
+import { DataHoraJogo } from "@/components/jogo/DataHoraJogo";
 import type { SectionFinance } from "@/lib/sections";
 import type { GameStyle } from "@/lib/game-style-queries";
 import {
@@ -499,36 +500,14 @@ function EventFormDialog({
               autoFocus
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="event-start">Início</Label>
-              <Input
-                id="event-start"
-                type="datetime-local"
-                value={form.startsAt}
-                onChange={(e) => onChangeStartsAt(e.target.value)}
-                required
-              />
-              {form.startsAt && (
-                <p className="text-xs text-muted-foreground">
-                  {formatDateTimeLabel(form.startsAt)}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="event-end">Término</Label>
-              <Input
-                id="event-end"
-                type="datetime-local"
-                value={form.endsAt}
-                onChange={(e) => onChangeEndsAt(e.target.value)}
-                required
-              />
-              {form.endsAt && (
-                <p className="text-xs text-muted-foreground">{formatDateTimeLabel(form.endsAt)}</p>
-              )}
-            </div>
-          </div>
+          <DataHoraJogo
+            startsAt={form.startsAt}
+            endsAt={form.endsAt}
+            onChange={(start, end) => {
+              onChangeStartsAt(start);
+              onChangeEndsAt(end);
+            }}
+          />
           <div className="space-y-2">
             <Label htmlFor="event-modality">Modalidade</Label>
             <NativeSelect
