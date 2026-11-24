@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, ClipboardList, LogOut, Settings, User, Wallet } from "lucide-react";
+import { House, ClipboardList, LogOut, Settings, User, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -207,9 +207,9 @@ export const Route = createFileRoute("/")({
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 const ABAS = [
-  { id: "inicio" as const, label: "Início", icon: CalendarCheck },
+  { id: "inicio" as const, label: "Início", icon: House },
   { id: "elenco" as const, label: "Elenco", icon: ClipboardList },
-  { id: "pagamentos" as const, label: "Pagar", icon: Wallet },
+  { id: "pagamentos" as const, label: "Pagamentos", icon: Wallet },
   { id: "secao" as const, label: "Seção", icon: Settings },
 ] as const;
 

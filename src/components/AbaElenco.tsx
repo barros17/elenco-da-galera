@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarCheck2, MoreHorizontal, Plus, Search, Trash2, Pencil } from "lucide-react";
+import { CalendarCheck2, Plus, Search, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,15 +13,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { PlayerCard } from "@/components/PlayerCard";
 import { PlayerFormDialog } from "@/components/PlayerFormDialog";
-import type { Player } from "@/lib/players";
+import { POSITION_LABELS, type Player } from "@/lib/players";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import type { PlayerInput } from "@/lib/player-queries";
 import type { AppSearch } from "@/routes/index";
 
@@ -64,6 +59,7 @@ export function AbaElenco({
   const [query, setQuery] = useState("");
   const [posFilter, setPosFilter] = useState<string>("Todos");
   const [pendingDelete, setPendingDelete] = useState<Player | null>(null);
+  const [viewing, setViewing] = useState<Player | null>(null);
 
   const ownPlayer = players.find((p) => p.user_id === currentUserId) ?? null;
 
@@ -116,40 +112,16 @@ export function AbaElenco({
   return (
     <section className="space-y-6 animate-rise">
       <h1 className="sr-only">Elenco</h1>
-      {/* ── Seu card ─────────────────────────────────────────────────────── */}
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <h2 className="mb-3 font-display text-base font-bold uppercase tracking-wide text-foreground">
-          Seu card
-        </h2>
-        {ownPlayer ? (
-          <div className="flex flex-wrap items-end gap-4">
-            <PlayerCard
-              name={ownPlayer.name}
-              position={ownPlayer.position}
-              skills={ownPlayer.skills}
-              weakFoot={ownPlayer.weak_foot}
-              photoUrl={ownPlayer.photo_url}
-              overall={ownPlayer.overall}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => openDialog("editar-jogador", ownPlayer.id)}
-            >
-              <Pencil className="mr-1.5 h-3.5 w-3.5" />
-              Editar meu card
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col items-start gap-3">
-            <p className="text-sm text-muted-foreground">Você ainda não tem um card nesta seção.</p>
-            <Button onClick={() => openDialog("novo-jogador")}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              Criar meu card
-            </Button>
-          </div>
-        )}
-      </div>
+      {/* Sem carta própria: convite para criar (a carta aparece no Início e na grade) */}
+      {!ownPlayer && (
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">Você ainda não tem um card nesta seção.</p>
+          <Button onClick={() => openDialog("novo-jogador")}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            Criar meu card
+          </Button>
+        </div>
+      )}
 
       {/* ── Controles ────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
@@ -215,69 +187,120 @@ export function AbaElenco({
           )}
         </div>
       ) : (
-        <div className="flex flex-wrap gap-5">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-3 gap-y-4">
           {filtered.map((player) => {
             const isOwn = player.user_id === currentUserId;
-            const canManage = isOwn || isAdmin;
             return (
-              <div
-                key={player.id}
-                id={`player-card-${player.id}`}
-                className="animate-rise space-y-1.5"
-              >
-                <PlayerCard
-                  name={player.name}
-                  position={player.position}
-                  skills={player.skills}
-                  weakFoot={player.weak_foot}
-                  photoUrl={player.photo_url}
-                  overall={player.overall}
-                />
-                {canManage ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span>{player.is_monthly && <MonthlyBadge />}</span>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label={`Opções para ${player.name}`}
-                          className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground md:min-h-0 md:min-w-0"
-                        >
-                          <MoreHorizontal className="h-3.5 w-3.5" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => openDialog("editar-jogador", player.id)}>
-                          <Pencil className="mr-2 h-4 w-4" />
-                          Editar
-                        </DropdownMenuItem>
-                        {isAdmin && onToggleMonthly && (
-                          <DropdownMenuItem onClick={() => onToggleMonthly(player)}>
-                            <CalendarCheck2 className="mr-2 h-4 w-4" />
-                            {player.is_monthly ? "Tirar de mensalista" : "Marcar como mensalista"}
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => setPendingDelete(player)}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Excluir
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                ) : (
-                  <p className="flex items-center justify-center gap-2 py-1 text-center text-xs text-muted-foreground">
+              <li key={player.id} id={`player-card-${player.id}`} className="animate-rise min-w-0">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className="flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Ver carta de ${player.name}`}
+                  onClick={() => setViewing(player)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setViewing(player);
+                    }
+                  }}
+                >
+                  <PlayerCard
+                    name={player.name}
+                    position={player.position}
+                    skills={player.skills}
+                    weakFoot={player.weak_foot}
+                    photoUrl={player.photo_url}
+                    overall={player.overall}
+                    size="fluid"
+                  />
+                  <span className="flex min-h-5 flex-wrap items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground">
+                    {isOwn && (
+                      <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">
+                        Você
+                      </span>
+                    )}
                     {player.is_monthly && <MonthlyBadge />}
-                    {player.user_id ? "Jogador de outro usuário" : "Adicionado pelo admin"}
-                  </p>
-                )}
-              </div>
+                    {!player.user_id && "Sem conta no app"}
+                  </span>
+                </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
+
+      {/* ── Carta aberta ───────────────────────────────────────────────────── */}
+      <ResponsiveDialog
+        open={viewing !== null}
+        onOpenChange={(open) => !open && setViewing(null)}
+        title={viewing?.name ?? ""}
+        description={
+          viewing
+            ? `${POSITION_LABELS[viewing.position]} · Overall ${viewing.overall}${
+                viewing.user_id ? "" : " · Sem conta no app"
+              }`
+            : ""
+        }
+        footer={
+          viewing && (viewing.user_id === currentUserId || isAdmin) ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                className="flex-1"
+                onClick={() => {
+                  const id = viewing.id;
+                  setViewing(null);
+                  openDialog("editar-jogador", id);
+                }}
+              >
+                <Pencil className="mr-1.5 h-4 w-4" />
+                Editar
+              </Button>
+              {isAdmin && onToggleMonthly && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => {
+                    onToggleMonthly(viewing);
+                    setViewing(null);
+                  }}
+                >
+                  <CalendarCheck2 className="mr-1.5 h-4 w-4" />
+                  {viewing.is_monthly ? "Tirar de mensalista" : "Marcar mensalista"}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 text-destructive"
+                onClick={() => {
+                  setPendingDelete(viewing);
+                  setViewing(null);
+                }}
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                Excluir
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {viewing && (
+          <div className="flex justify-center py-2">
+            <PlayerCard
+              name={viewing.name}
+              position={viewing.position}
+              skills={viewing.skills}
+              weakFoot={viewing.weak_foot}
+              photoUrl={viewing.photo_url}
+              overall={viewing.overall}
+              size="lg"
+            />
+          </div>
+        )}
+      </ResponsiveDialog>
 
       {/* ── Pop-up de jogador ─────────────────────────────────────────────── */}
       <PlayerFormDialog

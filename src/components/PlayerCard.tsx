@@ -17,7 +17,7 @@ type Props = {
   weakFoot?: number;
   photoUrl?: string | null;
   overall?: number;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "fluid";
   revealing?: boolean;
   className?: string;
 };
@@ -37,13 +37,16 @@ export function PlayerCard({
   const tier = tierFor(ov);
   const set = skillSetFor(position);
 
-  const scale = size === "sm" ? "w-40" : size === "lg" ? "w-72" : "w-56";
+  const scale =
+    size === "sm" ? "w-40" : size === "lg" ? "w-72" : size === "fluid" ? "w-full max-w-56" : "w-56";
+  // "fluid" ocupa a largura da coluna (grade do Elenco) com a tipografia do tamanho pequeno.
+  const textSize = size === "fluid" ? "sm" : size;
   const ovText =
-    size === "sm" ? "text-[2rem]" : size === "lg" ? "text-[3.65rem]" : "text-[2.85rem]";
-  const nameText = size === "sm" ? "text-[0.78rem]" : size === "lg" ? "text-xl" : "text-base";
+    textSize === "sm" ? "text-[2rem]" : size === "lg" ? "text-[3.65rem]" : "text-[2.85rem]";
+  const nameText = textSize === "sm" ? "text-[0.78rem]" : size === "lg" ? "text-xl" : "text-base";
   const skillText =
-    size === "sm" ? "text-[0.68rem]" : size === "lg" ? "text-[0.78rem]" : "text-[0.72rem]";
-  const sideInset = size === "sm" ? "inset-x-[11%]" : "inset-x-[12%]";
+    textSize === "sm" ? "text-[0.68rem]" : size === "lg" ? "text-[0.78rem]" : "text-[0.72rem]";
+  const sideInset = textSize === "sm" ? "inset-x-[11%]" : "inset-x-[12%]";
 
   return (
     <div
@@ -71,12 +74,15 @@ export function PlayerCard({
         <div
           className={cn(
             "absolute top-[10%] z-10 text-center leading-none drop-shadow-sm",
-            size === "sm" ? "left-[10%]" : "left-[11%]",
+            textSize === "sm" ? "left-[10%]" : "left-[11%]",
           )}
         >
           <div className={cn("font-display font-extrabold tabular-nums", ovText)}>{ov}</div>
           <div
-            className={cn("mt-0.5 font-display font-bold", size === "sm" ? "text-xs" : "text-sm")}
+            className={cn(
+              "mt-0.5 font-display font-bold",
+              textSize === "sm" ? "text-xs" : "text-sm",
+            )}
           >
             {position}
           </div>
@@ -117,7 +123,7 @@ export function PlayerCard({
                 <Star
                   key={index}
                   className={cn(
-                    size === "sm" ? "h-2 w-2" : "h-2.5 w-2.5",
+                    textSize === "sm" ? "h-2 w-2" : "h-2.5 w-2.5",
                     index < weakFoot && "fill-current",
                   )}
                 />
