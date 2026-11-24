@@ -1,33 +1,11 @@
 import { useMemo, useState } from "react";
-import { Check, CircleDollarSign, Hourglass, MoreHorizontal, X } from "lucide-react";
+import { Check, CircleDollarSign, Hourglass, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { PixPagamento } from "@/components/PixPagamento";
+import { AcoesPagamentoAdmin } from "@/components/AcoesPagamentoAdmin";
 import { getConfirmedAttendance, type EventAttendance, type FootballEvent } from "@/lib/events";
-import {
-  adminSetPaymentStatus,
-  requestPaymentValidation,
-  reviewPayment,
-} from "@/lib/payment-queries";
+import { requestPaymentValidation } from "@/lib/payment-queries";
 import {
   formatCents,
   groupGamePaymentList,
@@ -69,8 +47,6 @@ export function PagamentoJogo({
   onChanged,
 }: Props) {
   const [busy, setBusy] = useState(false);
-  const [rejecting, setRejecting] = useState<Payment | null>(null);
-  const [reason, setReason] = useState("");
 
   const playersById = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const month = monthStart(event.starts_at);
@@ -183,75 +159,11 @@ export function PagamentoJogo({
     const payment = relevantPayment.get(playerId);
     if (!isAdmin || !payment) return null;
     return (
-      <span className="flex shrink-0 items-center gap-1">
-        {payment.status === "REQUESTED" && (
-          <>
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void run(() => reviewPayment(payment.id, true), "Pagamento confirmado.")
-              }
-            >
-              Aceitar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setReason("");
-                setRejecting(payment);
-              }}
-            >
-              Recusar
-            </Button>
-          </>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton
-              icon={<MoreHorizontal className="h-4 w-4" />}
-              aria-label={`Mais opções de pagamento de ${playerName(playerId)}`}
-              disabled={busy}
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {payment.status !== "PAID" && (
-              <DropdownMenuItem
-                onClick={() =>
-                  void run(() => adminSetPaymentStatus(payment.id, "PAID"), "Marcado como pago.")
-                }
-              >
-                Marcar pago (recebi)
-              </DropdownMenuItem>
-            )}
-            {payment.status !== "WAIVED" && (
-              <DropdownMenuItem
-                onClick={() =>
-                  void run(
-                    () => adminSetPaymentStatus(payment.id, "WAIVED"),
-                    "Liberado para o sorteio.",
-                  )
-                }
-              >
-                Liberar sem pagamento
-              </DropdownMenuItem>
-            )}
-            {payment.status !== "PENDING" && (
-              <DropdownMenuItem
-                onClick={() =>
-                  void run(() => adminSetPaymentStatus(payment.id, "PENDING"), "Cobrança reaberta.")
-                }
-              >
-                Reabrir cobrança
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </span>
+      <AcoesPagamentoAdmin
+        payment={payment}
+        playerName={playerName(playerId)}
+        onChanged={onChanged}
+      />
     );
   }
 
@@ -331,44 +243,6 @@ export function PagamentoJogo({
           "Ninguém pagou ainda.",
         )}
       </div>
-
-      <AlertDialog open={rejecting !== null} onOpenChange={(open) => !open && setRejecting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Recusar pagamento?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {rejecting ? playerName(rejecting.player_id) : ""} volta para "Falta pagar" e pode
-              pedir validação de novo.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-1.5">
-            <Label htmlFor="reject-reason">Motivo (opcional)</Label>
-            <Input
-              id="reject-reason"
-              maxLength={140}
-              value={reason}
-              placeholder="Ex.: o Pix não caiu"
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busy}
-              onClick={(e) => {
-                e.preventDefault();
-                const target = rejecting;
-                if (!target) return;
-                void run(() => reviewPayment(target.id, false, reason), "Pagamento recusado.").then(
-                  () => setRejecting(null),
-                );
-              }}
-            >
-              Recusar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

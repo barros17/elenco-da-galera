@@ -144,3 +144,10 @@ describe("estado mobile — rascunhos e sorteio", () => {
     expect(shouldPersistQuery(["player-photo-signed-url", "photo"])).toBe(false);
   });
 });
+
+describe("aba de pagamentos", () => {
+  it("aceita aba=pagamentos e visao=pagamento", () => {
+    expect(validateSearch({ aba: "pagamentos" }).aba).toBe("pagamentos");
+    expect(validateSearch({ aba: "jogos", visao: "pagamento" }).visao).toBe("pagamento");
+  });
+});

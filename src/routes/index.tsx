@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, ClipboardList, LogOut, Settings, User } from "lucide-react";
+import { CalendarCheck, ClipboardList, LogOut, Settings, User, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -17,6 +17,7 @@ import {
 import { AbaSecao } from "@/components/AbaSecao";
 import { AbaElenco } from "@/components/AbaElenco";
 import { AbaJogos } from "@/components/AbaJogos";
+import { AbaPagamentos } from "@/components/AbaPagamentos";
 import { SectionHubSemSecao } from "@/components/SectionHubSemSecao";
 import { OnboardingCarta } from "@/components/OnboardingCarta";
 import { cancelCardClaim, claimCard, listMyCardClaims } from "@/lib/card-claim-queries";
@@ -61,7 +62,7 @@ import { withoutDialog } from "@/lib/navigation";
 // ─── Search params ────────────────────────────────────────────────────────────
 
 export type AppSearch = {
-  aba: "jogos" | "elenco" | "secao";
+  aba: "jogos" | "elenco" | "pagamentos" | "secao";
   invite?: string;
   jogo?: string;
   visao?: "presenca" | "pagamento" | "times";
@@ -108,7 +109,8 @@ export function validateSearch(raw: Record<string, unknown>): AppSearch {
   const legacy = hasLegacy ? translateLegacy(raw) : {};
 
   const rawAba = raw["aba"] ?? legacy.aba;
-  const aba: AppSearch["aba"] = rawAba === "elenco" || rawAba === "secao" ? rawAba : "jogos";
+  const aba: AppSearch["aba"] =
+    rawAba === "elenco" || rawAba === "pagamentos" || rawAba === "secao" ? rawAba : "jogos";
 
   const rawVisao = raw["visao"] ?? legacy.visao;
   const visao: AppSearch["visao"] =
@@ -199,6 +201,7 @@ export const Route = createFileRoute("/")({
 const ABAS = [
   { id: "jogos" as const, label: "Jogos", icon: CalendarCheck },
   { id: "elenco" as const, label: "Elenco", icon: ClipboardList },
+  { id: "pagamentos" as const, label: "Pagar", icon: Wallet },
   { id: "secao" as const, label: "Seção", icon: Settings },
 ] as const;
 
@@ -798,6 +801,21 @@ function Index() {
                 {...(session.user.id && section
                   ? { draftKeyPrefix: `draft:v1:${session.user.id}:${section.section_id}` }
                   : {})}
+              />
+            )}
+
+            {aba === "pagamentos" && (
+              <AbaPagamentos
+                sectionId={section.section_id}
+                isAdmin={isAdmin}
+                currentUserId={session.user.id}
+                players={players}
+                events={events}
+                payments={payments}
+                paymentsLoading={paymentsQuery.isLoading}
+                paymentsError={paymentsQuery.isError}
+                finance={financeQuery.data}
+                onChanged={refreshPayments}
               />
             )}
 
