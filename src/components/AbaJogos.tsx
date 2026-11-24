@@ -39,6 +39,10 @@ import {
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
 import { TeamsStep } from "@/components/TeamsStep";
+import { PagamentoJogo } from "@/components/PagamentoJogo";
+import { Switch } from "@/components/ui/switch";
+import { formatCents, parseBRLToCents, type Payment } from "@/lib/payments";
+import type { SectionFinance } from "@/lib/sections";
 import type { Player } from "@/lib/players";
 import type { GameStyle } from "@/lib/game-style-queries";
 import { eventActions } from "@/lib/event-management";
@@ -91,7 +95,19 @@ type Props = {
   onNavigate: (params: Partial<AppSearch>) => void;
   onCloseDialog: () => void;
   draftKey?: string;
+  /** Pagamentos da seção (jogo e mensalidade). */
+  payments: Payment[];
+  /** Jogadores liberados para o sorteio do jogo selecionado. */
+  eligibleIds: Set<string>;
+  /** Confirmados que ainda não pagaram (jogo cobrado). */
+  missingPayers: Player[];
+  finance: SectionFinance | undefined;
+  onPaymentsChanged: () => Promise<void>;
 };
+
+function centsToInput(cents: number | null | undefined): string {
+  return cents ? (cents / 100).toFixed(2).replace(".", ",") : "";
+}
 
 const MODALITIES: Array<{ value: GameModality; label: string }> = [
   { value: "futsal", label: "Futsal" },
@@ -143,6 +159,11 @@ export function AbaJogos({
   onNavigate,
   onCloseDialog,
   draftKey,
+  payments,
+  eligibleIds,
+  missingPayers,
+  finance,
+  onPaymentsChanged,
 }: Props) {
   // ─── Visão: lista ou detalhe ──────────────────────────────────────────────
   const selectedEvent = selectedEventId
@@ -157,7 +178,9 @@ export function AbaJogos({
     }
   }, [selectedEventId, selectedEvent, events.length, onSelectEvent]);
 
-  const visao = search.visao ?? "presenca";
+  const requestedVisao = search.visao ?? "presenca";
+  const visao =
+    requestedVisao === "pagamento" && !selectedEvent?.is_charged ? "presenca" : requestedVisao;
 
   // ─── Estado do formulário de jogo ─────────────────────────────────────────
   const [title, setTitle] = useState("");
@@ -176,6 +199,8 @@ export function AbaJogos({
   const [locationLng, setLocationLng] = useState<number | null>(null);
   const [editingOriginalFormat, setEditingOriginalFormat] = useState<string | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
+  const [isCharged, setIsCharged] = useState(false);
+  const [gameFee, setGameFee] = useState("");
   const [pendingAction, setPendingAction] = useState<"cancel" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
@@ -254,6 +279,8 @@ export function AbaJogos({
     setLocationLng(event.location_lng);
     setEditingOriginalFormat(`${event.modality}:${event.game_style_id ?? ""}`);
     setLocationOpen(!!(event.location_name || event.location_address || event.location_link));
+    setIsCharged(event.is_charged);
+    setGameFee(centsToInput(event.game_fee_cents));
   }, [editingEventId, events]);
 
   function resetForm() {
@@ -268,6 +295,8 @@ export function AbaJogos({
     setLocationLng(null);
     setEditingOriginalFormat(null);
     setLocationOpen(false);
+    setIsCharged(false);
+    setGameFee(centsToInput(finance?.default_game_fee_cents));
     setFormDirty(false);
   }
 
@@ -318,6 +347,11 @@ export function AbaJogos({
       toast.error("Latitude e longitude precisam ser informadas juntas.");
       return;
     }
+    const feeCents = isCharged ? parseBRLToCents(gameFee) : null;
+    if (isCharged && (feeCents === null || feeCents <= 0)) {
+      toast.error("Informe o valor do jogo cobrado, por exemplo 15,00.");
+      return;
+    }
 
     setBusy(true);
     try {
@@ -333,6 +367,8 @@ export function AbaJogos({
         location_link: locationLink.trim() || null,
         location_lat: locationLat,
         location_lng: locationLng,
+        is_charged: isCharged,
+        game_fee_cents: feeCents,
       };
       if (editingEventId) {
         await onUpdateEvent({ ...input, id: editingEventId });
@@ -350,6 +386,49 @@ export function AbaJogos({
       setBusy(false);
     }
   }
+
+  // ─── Cobrança do jogo ─────────────────────────────────────────────────────
+  const chargeFields = (
+    <div className="space-y-3 rounded-xl border border-border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="event-charged">Cobrar este jogo</Label>
+          <p className="text-xs text-muted-foreground">
+            Só quem pagar (ou for mensalista em dia) entra no sorteio.
+          </p>
+        </div>
+        <Switch
+          id="event-charged"
+          checked={isCharged}
+          onCheckedChange={(checked) => {
+            setFormDirty(true);
+            setIsCharged(checked);
+            if (checked && !gameFee) setGameFee(centsToInput(finance?.default_game_fee_cents));
+          }}
+        />
+      </div>
+      {isCharged && (
+        <div className="space-y-1.5">
+          <Label htmlFor="event-fee">Valor avulso (R$)</Label>
+          <Input
+            id="event-fee"
+            inputMode="decimal"
+            placeholder="15,00"
+            value={gameFee}
+            onChange={(e) => {
+              setFormDirty(true);
+              setGameFee(e.target.value);
+            }}
+          />
+          {finance?.default_game_fee_cents ? (
+            <p className="text-xs text-muted-foreground">
+              Padrão da seção: {formatCents(finance.default_game_fee_cents)}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
 
   // ─── Localização ─────────────────────────────────────────────────────────
   function useMyLocation() {
@@ -596,6 +675,7 @@ export function AbaJogos({
           formatChanged={formatChanged}
           locationOpen={locationOpen}
           titleInputRef={titleInputRef}
+          extra={chargeFields}
           onChangeTitle={(value) => {
             setFormDirty(true);
             setTitle(value);
@@ -717,7 +797,10 @@ export function AbaJogos({
 
       {/* Seletor de visão */}
       <div className="flex gap-2">
-        {(["presenca", "times"] as const).map((v) => (
+        {(selectedEvent.is_charged
+          ? (["presenca", "pagamento", "times"] as const)
+          : (["presenca", "times"] as const)
+        ).map((v) => (
           <button
             key={v}
             type="button"
@@ -729,7 +812,7 @@ export function AbaJogos({
                 : "rounded-lg border border-border bg-card px-4 py-2 text-sm font-bold uppercase tracking-wide text-muted-foreground hover:border-primary/50 hover:text-foreground"
             }
           >
-            {v === "presenca" ? "Presença" : "Times"}
+            {v === "presenca" ? "Presença" : v === "pagamento" ? "Pagamento" : "Times"}
           </button>
         ))}
       </div>
@@ -755,11 +838,27 @@ export function AbaJogos({
         />
       )}
 
+      {/* Visão Pagamento */}
+      {visao === "pagamento" && selectedEvent.is_charged && (
+        <PagamentoJogo
+          event={selectedEvent}
+          players={players}
+          attendance={attendance}
+          payments={payments}
+          eligibleIds={eligibleIds}
+          isAdmin={isAdmin}
+          currentUserId={currentUserId}
+          finance={finance}
+          onChanged={onPaymentsChanged}
+        />
+      )}
+
       {/* Visão Times */}
       {visao === "times" && (
         <TeamsStep
           event={selectedEvent}
           confirmedPlayers={confirmedPlayers}
+          missingPayers={missingPayers}
           attendanceLoading={attendanceLoading}
           attendanceError={attendanceError}
         />
@@ -789,6 +888,7 @@ export function AbaJogos({
         formatChanged={formatChanged}
         locationOpen={locationOpen}
         titleInputRef={titleInputRef}
+        extra={chargeFields}
         onChangeTitle={(value) => {
           setFormDirty(true);
           setTitle(value);
@@ -1218,6 +1318,7 @@ function EventFormDialog({
   onUseMyLocation,
   onClearLocation,
   onSave,
+  extra,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -1241,6 +1342,7 @@ function EventFormDialog({
   onUseMyLocation: () => void;
   onClearLocation: () => void;
   onSave: () => void;
+  extra?: React.ReactNode;
 }) {
   return (
     <ResponsiveDialog
@@ -1342,6 +1444,8 @@ function EventFormDialog({
             </p>
           )}
         </div>
+
+        {extra}
 
         {/* Seção Local (opcional) */}
         <Collapsible open={locationOpen} onOpenChange={onToggleLocation}>

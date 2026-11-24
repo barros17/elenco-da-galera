@@ -21,7 +21,8 @@ import { SectionHubSemSecao } from "@/components/SectionHubSemSecao";
 import { OnboardingCarta } from "@/components/OnboardingCarta";
 import { cancelCardClaim, claimCard, listMyCardClaims } from "@/lib/card-claim-queries";
 import { needsCardOnboarding } from "@/lib/card-claims";
-import { setPlayerMonthly } from "@/lib/payment-queries";
+import { getEventDrawEligible, listSectionPayments, setPlayerMonthly } from "@/lib/payment-queries";
+import { getSectionFinance } from "@/lib/sections";
 import {
   createPlayer,
   deletePlayer,
@@ -30,6 +31,7 @@ import {
   type PlayerInput,
 } from "@/lib/player-queries";
 import type { Player } from "@/lib/players";
+import type { Payment } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import type { Session } from "@supabase/supabase-js";
@@ -62,7 +64,7 @@ export type AppSearch = {
   aba: "jogos" | "elenco" | "secao";
   invite?: string;
   jogo?: string;
-  visao?: "presenca" | "times";
+  visao?: "presenca" | "pagamento" | "times";
   dialogo?:
     | "novo-jogo"
     | "editar-jogo"
@@ -110,7 +112,9 @@ export function validateSearch(raw: Record<string, unknown>): AppSearch {
 
   const rawVisao = raw["visao"] ?? legacy.visao;
   const visao: AppSearch["visao"] =
-    rawVisao === "presenca" || rawVisao === "times" ? rawVisao : undefined;
+    rawVisao === "presenca" || rawVisao === "pagamento" || rawVisao === "times"
+      ? rawVisao
+      : undefined;
 
   const rawDialogo = raw["dialogo"] ?? legacy.dialogo;
   const dialogoValues = [
@@ -200,6 +204,7 @@ const ABAS = [
 
 const EMPTY_PLAYERS: Player[] = [];
 const EMPTY_ATTENDANCE: EventAttendance[] = [];
+const EMPTY_PAYMENTS: Payment[] = [];
 
 function isMissingDatabaseTable(error: unknown): boolean {
   return (
@@ -346,12 +351,57 @@ function Index() {
   });
   const attendance = attendanceQuery.data ?? EMPTY_ATTENDANCE;
 
-  const confirmedPlayers = useMemo(() => {
+  const financeQuery = useQuery({
+    queryKey: ["section-finance", section?.section_id],
+    queryFn: () => getSectionFinance(section!.section_id),
+    enabled: !!session && !!section,
+    staleTime: 5 * 60_000,
+  });
+
+  const paymentsQuery = useQuery({
+    queryKey: ["payments", section?.section_id],
+    queryFn: () => listSectionPayments(section!.section_id),
+    enabled: !!session && !!section,
+    refetchInterval: 15_000,
+  });
+  const payments = paymentsQuery.data ?? EMPTY_PAYMENTS;
+
+  const eligibleQuery = useQuery({
+    queryKey: ["draw-eligible", selectedEvent?.id],
+    queryFn: () => getEventDrawEligible(selectedEvent!.id),
+    enabled: !!session && !!selectedEvent?.is_charged,
+    refetchInterval: 15_000,
+  });
+  const eligibleIds = useMemo(() => new Set(eligibleQuery.data ?? []), [eligibleQuery.data]);
+
+  const allConfirmedPlayers = useMemo(() => {
     const byId = new Map(players.map((p) => [p.id, p]));
     return getConfirmedAttendance(attendance)
       .map((row) => byId.get(row.player_id))
       .filter((p): p is Player => p !== undefined);
   }, [attendance, players]);
+
+  // Em jogo cobrado, só quem o banco libera (pago, liberado ou mensalista em dia) vai ao sorteio.
+  const confirmedPlayers = useMemo(
+    () =>
+      selectedEvent?.is_charged
+        ? allConfirmedPlayers.filter((p) => eligibleIds.has(p.id))
+        : allConfirmedPlayers,
+    [allConfirmedPlayers, eligibleIds, selectedEvent?.is_charged],
+  );
+  const missingPayers = useMemo(
+    () =>
+      selectedEvent?.is_charged ? allConfirmedPlayers.filter((p) => !eligibleIds.has(p.id)) : [],
+    [allConfirmedPlayers, eligibleIds, selectedEvent?.is_charged],
+  );
+
+  const refreshPayments = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["payments"] }),
+      queryClient.invalidateQueries({ queryKey: ["draw-eligible"] }),
+      queryClient.invalidateQueries({ queryKey: ["month-summary"] }),
+    ]);
+  }, [queryClient]);
 
   // ─── Mutations / handlers ────────────────────────────────────────────────────
 
@@ -689,14 +739,24 @@ function Index() {
                     ? "Aplique as migrations de eventos e presença no Supabase para habilitar os jogos."
                     : "Não foi possível carregar os jogos."
                 }
-                attendanceLoading={attendanceQuery.isLoading}
-                attendanceError={attendanceQuery.isError}
+                attendanceLoading={
+                  attendanceQuery.isLoading ||
+                  (!!selectedEvent?.is_charged && eligibleQuery.isLoading)
+                }
+                attendanceError={
+                  attendanceQuery.isError || (!!selectedEvent?.is_charged && eligibleQuery.isError)
+                }
                 attendanceErrorMessage={
                   isMissingDatabaseTable(attendanceQuery.error)
                     ? "Aplique as migrations de eventos e presença no Supabase para habilitar as presenças."
                     : "Não foi possível carregar as presenças."
                 }
                 confirmedPlayers={confirmedPlayers}
+                payments={payments}
+                eligibleIds={eligibleIds}
+                missingPayers={missingPayers}
+                finance={financeQuery.data}
+                onPaymentsChanged={refreshPayments}
                 gameStyles={gameStylesQuery.data ?? []}
                 search={search}
                 onSelectEvent={setSelectedEventId}
@@ -708,6 +768,7 @@ function Index() {
                 onSetAttendance={async (eventId, playerId, status: AttendanceStatus) => {
                   await updateEventAttendance(eventId, playerId, status);
                   await queryClient.invalidateQueries({ queryKey: ["event-attendance", eventId] });
+                  await refreshPayments();
                 }}
                 onNavigate={(params) =>
                   void navigate({ search: (prev) => ({ ...prev, ...params }) })

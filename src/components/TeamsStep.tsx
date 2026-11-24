@@ -48,9 +48,17 @@ type Props = {
   confirmedPlayers: Player[];
   attendanceLoading: boolean;
   attendanceError: boolean;
+  /** Confirmados fora do sorteio por falta de pagamento (jogo cobrado). */
+  missingPayers?: Player[];
 };
 
-export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendanceError }: Props) {
+export function TeamsStep({
+  event,
+  confirmedPlayers,
+  attendanceLoading,
+  attendanceError,
+  missingPayers = [],
+}: Props) {
   const [drawState, setDrawState] = useState<PersistedDraw<TeamLayout> | null>(null);
   const [selected, setSelected] = useState<SelectedLocation | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -304,6 +312,16 @@ export function TeamsStep({ event, confirmedPlayers, attendanceLoading, attendan
         O sorteio usa apenas quem confirmou presença. Selecione cards e posições para ajustar a
         escalação; também é possível arrastar e soltar.
       </p>
+      {event?.is_charged && missingPayers.length > 0 && (
+        <p
+          role="status"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground"
+        >
+          <strong>Falta pagar ({missingPayers.length}):</strong>{" "}
+          {missingPayers.map((p) => p.name).join(", ")}. Eles só entram no sorteio depois que o
+          pagamento for validado.
+        </p>
+      )}
       <div className="sr-only" aria-live="polite">
         {selected
           ? selected.type === "field"
