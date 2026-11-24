@@ -69,3 +69,43 @@ export async function deleteSection(sectionId: string): Promise<void> {
   const { error } = await supabase.rpc("delete_section", { p_section_id: sectionId });
   if (error) throw error;
 }
+
+export type SectionFinance = {
+  pix_key: string | null;
+  pix_receiver_name: string | null;
+  pix_city: string | null;
+  court_rent_cents: number | null;
+  monthly_fee_cents: number | null;
+  default_game_fee_cents: number | null;
+};
+
+export const EMPTY_SECTION_FINANCE: SectionFinance = {
+  pix_key: null,
+  pix_receiver_name: null,
+  pix_city: null,
+  court_rent_cents: null,
+  monthly_fee_cents: null,
+  default_game_fee_cents: null,
+};
+
+export async function getSectionFinance(sectionId: string): Promise<SectionFinance> {
+  const { data, error } = await supabase.rpc("get_section_finance", { p_section_id: sectionId });
+  if (error) throw error;
+  return data[0] ?? EMPTY_SECTION_FINANCE;
+}
+
+export async function updateSectionFinance(
+  sectionId: string,
+  finance: SectionFinance,
+): Promise<void> {
+  const { error } = await supabase.rpc("update_section_finance", {
+    p_section_id: sectionId,
+    p_pix_key: finance.pix_key,
+    p_pix_receiver_name: finance.pix_receiver_name,
+    p_pix_city: finance.pix_city,
+    p_court_rent_cents: finance.court_rent_cents,
+    p_monthly_fee_cents: finance.monthly_fee_cents,
+    p_default_game_fee_cents: finance.default_game_fee_cents,
+  });
+  if (error) throw error;
+}

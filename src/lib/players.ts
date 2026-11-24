@@ -42,6 +42,8 @@ export type Player = {
   weak_foot: number;
   overall: number;
   created_at: string;
+  /** Mensalista (paga mensalidade em vez de cada jogo). Só o admin altera. */
+  is_monthly?: boolean;
 };
 
 export function clampWeakFoot(value: number): number {

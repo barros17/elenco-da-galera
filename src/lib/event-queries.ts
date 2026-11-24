@@ -15,7 +15,7 @@ export async function listSectionEvents(
   const query = supabase
     .from("events")
     .select(
-      "id, section_id, title, starts_at, ends_at, modality, status, game_style_id, players_per_team, has_goalkeeper, defenders, midfielders, attackers, location_name, location_address, location_link, location_lat, location_lng",
+      "id, section_id, title, starts_at, ends_at, modality, status, game_style_id, players_per_team, has_goalkeeper, defenders, midfielders, attackers, location_name, location_address, location_link, location_lat, location_lng, is_charged, game_fee_cents",
     )
     .eq("section_id", sectionId)
     .order("starts_at", { ascending: true });
@@ -41,6 +41,8 @@ export async function listSectionEvents(
     location_link: event.location_link,
     location_lat: event.location_lat,
     location_lng: event.location_lng,
+    is_charged: event.is_charged,
+    game_fee_cents: event.game_fee_cents,
   }));
 }
 
@@ -70,6 +72,8 @@ export async function createFootballEvent(event: NewFootballEvent): Promise<stri
     p_location_link: event.location_link ?? null,
     p_location_lat: event.location_lat ?? null,
     p_location_lng: event.location_lng ?? null,
+    p_is_charged: event.is_charged ?? false,
+    p_game_fee_cents: event.is_charged ? (event.game_fee_cents ?? null) : null,
   });
 
   if (error) throw error;
@@ -89,6 +93,8 @@ export async function updateFootballEvent(event: NewFootballEvent & { id: string
     p_location_link: event.location_link ?? null,
     p_location_lat: event.location_lat ?? null,
     p_location_lng: event.location_lng ?? null,
+    p_is_charged: event.is_charged ?? false,
+    p_game_fee_cents: event.is_charged ? (event.game_fee_cents ?? null) : null,
   });
   if (error) throw error;
 }

@@ -26,6 +26,7 @@ function normalize(row: Record<string, unknown>): Player {
     weak_foot: clampWeakFoot((row["weak_foot"] as number | undefined) ?? 0),
     overall: row["overall"] as number,
     created_at: row["created_at"] as string,
+    is_monthly: Boolean(row["is_monthly"]),
   };
 }
 

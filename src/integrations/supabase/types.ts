@@ -35,6 +35,8 @@ export type Database = {
           title: string;
           updated_at: string;
           vacancy_count: number;
+          is_charged: boolean;
+          game_fee_cents: number | null;
         };
         Insert: {
           canceled_at?: string | null;
@@ -174,6 +176,7 @@ export type Database = {
           skills: Json;
           user_id: string | null;
           weak_foot: number;
+          is_monthly: boolean;
         };
         Insert: {
           created_at?: string;
@@ -210,6 +213,12 @@ export type Database = {
           id: string;
           invite_code: string;
           name: string;
+          pix_key: string | null;
+          pix_receiver_name: string | null;
+          pix_city: string | null;
+          court_rent_cents: number | null;
+          monthly_fee_cents: number | null;
+          default_game_fee_cents: number | null;
         };
         Insert: {
           created_at?: string;
@@ -275,6 +284,41 @@ export type Database = {
         };
         Relationships: [];
       };
+      payments: {
+        Row: {
+          id: string;
+          section_id: string;
+          player_id: string;
+          kind: "game" | "monthly";
+          event_id: string | null;
+          reference_month: string | null;
+          amount_cents: number;
+          status: "PENDING" | "REQUESTED" | "PAID" | "WAIVED";
+          requested_at: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          rejection_reason: string | null;
+          created_at: string;
+        };
+        Insert: { [_ in never]: never };
+        Update: { [_ in never]: never };
+        Relationships: [];
+      };
+      card_claims: {
+        Row: {
+          id: string;
+          section_id: string;
+          player_id: string;
+          user_id: string;
+          status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELED";
+          created_at: string;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+        };
+        Insert: { [_ in never]: never };
+        Update: { [_ in never]: never };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -293,6 +337,8 @@ export type Database = {
           p_location_link?: string | null;
           p_location_lat?: number | null;
           p_location_lng?: number | null;
+          p_is_charged?: boolean;
+          p_game_fee_cents?: number | null;
         };
         Returns: string;
       };
@@ -335,9 +381,75 @@ export type Database = {
           p_location_link?: string | null;
           p_location_lat?: number | null;
           p_location_lng?: number | null;
+          p_is_charged?: boolean;
+          p_game_fee_cents?: number | null;
         };
         Returns: undefined;
       };
+      update_section_finance: {
+        Args: {
+          p_section_id: string;
+          p_pix_key: string | null;
+          p_pix_receiver_name: string | null;
+          p_pix_city: string | null;
+          p_court_rent_cents: number | null;
+          p_monthly_fee_cents: number | null;
+          p_default_game_fee_cents: number | null;
+        };
+        Returns: undefined;
+      };
+      get_section_finance: {
+        Args: { p_section_id: string };
+        Returns: {
+          pix_key: string | null;
+          pix_receiver_name: string | null;
+          pix_city: string | null;
+          court_rent_cents: number | null;
+          monthly_fee_cents: number | null;
+          default_game_fee_cents: number | null;
+        }[];
+      };
+      set_player_monthly: {
+        Args: { p_player_id: string; p_is_monthly: boolean };
+        Returns: undefined;
+      };
+      request_payment_validation: { Args: { p_payment_id: string }; Returns: undefined };
+      review_payment: {
+        Args: { p_payment_id: string; p_approve: boolean; p_reason?: string | null };
+        Returns: undefined;
+      };
+      admin_set_payment_status: {
+        Args: { p_payment_id: string; p_status: string };
+        Returns: undefined;
+      };
+      generate_monthly_payments: {
+        Args: { p_section_id: string; p_month: string };
+        Returns: number;
+      };
+      get_event_draw_eligible: { Args: { p_event_id: string }; Returns: string[] };
+      get_month_summary: {
+        Args: { p_section_id: string; p_month: string };
+        Returns: {
+          paid_cents: number;
+          waived_count: number;
+          pending_count: number;
+          requested_count: number;
+          court_rent_cents: number | null;
+        }[];
+      };
+      list_unclaimed_section_cards: {
+        Args: { p_section_id: string };
+        Returns: {
+          id: string;
+          name: string;
+          position: string;
+          overall: number;
+          photo_url: string | null;
+        }[];
+      };
+      claim_section_card: { Args: { p_player_id: string }; Returns: string };
+      cancel_card_claim: { Args: { p_claim_id: string }; Returns: undefined };
+      review_card_claim: { Args: { p_claim_id: string; p_approve: boolean }; Returns: undefined };
       cancel_section_event: { Args: { p_event_id: string }; Returns: undefined };
       reactivate_section_event: { Args: { p_event_id: string }; Returns: undefined };
       delete_section_event: { Args: { p_event_id: string }; Returns: undefined };

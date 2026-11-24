@@ -39,6 +39,8 @@ export type FootballEvent = {
   location_link: string | null;
   location_lat: number | null;
   location_lng: number | null;
+  is_charged: boolean;
+  game_fee_cents: number | null;
 };
 
 export type EventAttendance = AttendanceRow & {
@@ -57,6 +59,8 @@ export type NewFootballEvent = Pick<
   location_link?: string | null;
   location_lat?: number | null;
   location_lng?: number | null;
+  is_charged?: boolean;
+  game_fee_cents?: number | null;
 };
 
 export function normalizeGameModality(value: string): GameModality {
