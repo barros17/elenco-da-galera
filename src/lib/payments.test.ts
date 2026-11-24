@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildPixPayload,
+  crc16,
+  formatCents,
+  groupGamePaymentList,
+  isSettled,
+  isValidPixKey,
+  monthStart,
+  parseBRLToCents,
+  PAYMENT_STATUS_LABELS,
+  type Payment,
+} from "./payments";
+
+function payment(overrides: Partial<Payment>): Payment {
+  return {
+    id: "p",
+    section_id: "s",
+    player_id: "a",
+    kind: "game",
+    event_id: "e",
+    reference_month: null,
+    amount_cents: 1500,
+    status: "PENDING",
+    requested_at: null,
+    reviewed_at: null,
+    reviewed_by: null,
+    rejection_reason: null,
+    created_at: "2026-11-24T00:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("formatCents", () => {
+  it("formats reais with comma decimals", () => {
+    expect(formatCents(1250)).toBe("R$ 12,50");
+    expect(formatCents(0)).toBe("R$ 0,00");
+    expect(formatCents(123456)).toBe("R$ 1.234,56");
+  });
+});
+
+describe("parseBRLToCents", () => {
+  it("parses common Brazilian inputs", () => {
+    expect(parseBRLToCents("12,50")).toBe(1250);
+    expect(parseBRLToCents("12")).toBe(1200);
+    expect(parseBRLToCents("1.234,56")).toBe(123456);
+    expect(parseBRLToCents("R$ 15")).toBe(1500);
+    expect(parseBRLToCents(" 7,5 ")).toBe(750);
+  });
+
+  it("rejects empty, invalid and negative values", () => {
+    expect(parseBRLToCents("")).toBeNull();
+    expect(parseBRLToCents("abc")).toBeNull();
+    expect(parseBRLToCents("-5")).toBeNull();
+    expect(parseBRLToCents("1,234")).toBeNull();
+  });
+});
+
+describe("isValidPixKey", () => {
+  it("accepts CPF, CNPJ, e-mail, phone and random keys", () => {
+    expect(isValidPixKey("12345678901")).toBe(true);
+    expect(isValidPixKey("12345678000199")).toBe(true);
+    expect(isValidPixKey("a@b.co")).toBe(true);
+    expect(isValidPixKey("+5511999998888")).toBe(true);
+    expect(isValidPixKey("123e4567-e89b-12d3-a456-426614174000")).toBe(true);
+  });
+
+  it("rejects malformed keys", () => {
+    expect(isValidPixKey("123")).toBe(false);
+    expect(isValidPixKey("11999998888x")).toBe(false);
+    expect(isValidPixKey("")).toBe(false);
+  });
+});
+
+describe("crc16", () => {
+  it("matches the CRC16-CCITT-FALSE check value", () => {
+    expect(crc16("123456789")).toBe("29B1");
+  });
+});
+
+describe("buildPixPayload", () => {
+  const payload = buildPixPayload({
+    key: "+5511999998888",
+    name: "João da Silva",
+    city: "São Paulo",
+    amountCents: 1500,
+  });
+
+  it("builds a valid static BR Code", () => {
+    expect(payload.startsWith("000201")).toBe(true);
+    expect(payload).toContain("26360014br.gov.bcb.pix0114+5511999998888");
+    expect(payload).toContain("52040000");
+    expect(payload).toContain("5303986");
+    expect(payload).toContain("540515.00");
+    expect(payload).toContain("5802BR");
+    expect(payload).toContain("5913JOAO DA SILVA");
+    expect(payload).toContain("6009SAO PAULO");
+    expect(payload).toContain("62070503***");
+    expect(payload).toMatch(/6304[0-9A-F]{4}$/);
+    expect(crc16(payload.slice(0, -4))).toBe(payload.slice(-4));
+  });
+
+  it("omits the amount when not given and trims long names", () => {
+    const open = buildPixPayload({
+      key: "a@b.co",
+      name: "A".repeat(40),
+      city: "Rio de Janeiro Capital",
+    });
+    expect(open).not.toContain("5405");
+    expect(open).toContain("5925" + "A".repeat(25));
+    expect(open).toContain("6014RIO DE JANEIRO6");
+  });
+});
+
+describe("payment status", () => {
+  it("labels statuses in Portuguese", () => {
+    expect(PAYMENT_STATUS_LABELS.PENDING).toBe("Falta pagar");
+    expect(PAYMENT_STATUS_LABELS.REQUESTED).toBe("Aguardando admin");
+    expect(PAYMENT_STATUS_LABELS.PAID).toBe("Pago");
+    expect(PAYMENT_STATUS_LABELS.WAIVED).toBe("Liberado");
+  });
+
+  it("treats paid and waived as settled", () => {
+    expect(isSettled("PAID")).toBe(true);
+    expect(isSettled("WAIVED")).toBe(true);
+    expect(isSettled("PENDING")).toBe(false);
+    expect(isSettled("REQUESTED")).toBe(false);
+  });
+});
+
+describe("groupGamePaymentList", () => {
+  it("splits confirmed players into paid, requested and missing", () => {
+    const groups = groupGamePaymentList(["a", "b", "c", "d"], new Set(["a"]), [
+      payment({ id: "1", player_id: "a", status: "PAID" }),
+      payment({ id: "2", player_id: "b", status: "REQUESTED" }),
+      payment({ id: "3", player_id: "c", status: "PENDING" }),
+    ]);
+    expect(groups).toEqual({ paid: ["a"], requested: ["b"], missing: ["c", "d"] });
+  });
+});
+
+describe("monthStart", () => {
+  it("returns the first day of the local month", () => {
+    expect(monthStart(new Date(2026, 11, 20, 23, 0))).toBe("2026-12-01");
+    expect(monthStart("2026-01-31")).toBe("2026-01-01");
+  });
+});
