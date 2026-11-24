@@ -13,7 +13,11 @@ const configuredScreens = process.env.MOBILE_SMOKE_SCREENS
   ? JSON.parse(process.env.MOBILE_SMOKE_SCREENS)
   : [{ name: "login", url: baseUrl }];
 const beforeDir = new URL("../docs/screens/before/", import.meta.url);
-await import("node:fs/promises").then(({ mkdir }) => mkdir(beforeDir, { recursive: true }));
+const afterDir = new URL("../docs/screens/after/", import.meta.url);
+await import("node:fs/promises").then(async ({ mkdir }) => {
+  await mkdir(beforeDir, { recursive: true });
+  await mkdir(afterDir, { recursive: true });
+});
 
 const browser = await chromium.launch({ headless: true });
 const failures = [];
@@ -128,12 +132,26 @@ try {
       await import("node:fs/promises").then(({ mkdir }) =>
         mkdir(new URL(`${viewport.width}/`, beforeDir), { recursive: true }),
       );
+      await import("node:fs/promises").then(({ mkdir }) =>
+        mkdir(new URL(`${viewport.width}/`, afterDir), { recursive: true }),
+      );
       await page.screenshot({
         path: join(
           process.cwd(),
           "docs",
           "screens",
           "before",
+          String(viewport.width),
+          `${screen.name}.png`,
+        ),
+        fullPage: true,
+      });
+      await page.screenshot({
+        path: join(
+          process.cwd(),
+          "docs",
+          "screens",
+          "after",
           String(viewport.width),
           `${screen.name}.png`,
         ),

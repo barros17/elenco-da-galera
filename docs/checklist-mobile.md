@@ -1,6 +1,6 @@
 # Checklist manual de mobile
 
-O smoke test automatizado cobre a tela inicial/login em 320, 360, 390 e 412px. Para telas autenticadas, usar dados fictícios no ambiente de teste e verificar em retrato e paisagem (também 430px):
+O smoke test automatizado cobre a tela inicial/login em 320, 360, 390, 768 e 1280 px. Para telas autenticadas, usar dados fictícios no ambiente de teste e verificar em retrato e paisagem:
 
 - hub da seção e lista de participantes;
 - galeria e formulário de jogador, incluindo o diálogo de corte de foto;
