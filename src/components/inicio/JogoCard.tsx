@@ -24,6 +24,8 @@ type Props = {
   onPay: () => void;
   /** Visual apagado para jogos anteriores/cancelados. */
   muted?: boolean | undefined;
+  /** Sem cabeçalho clicável (uso dentro do detalhe do jogo). */
+  compact?: boolean | undefined;
 };
 
 function Chip({
@@ -48,7 +50,7 @@ function Chip({
   );
 }
 
-export function JogoCard({ event, state, onOpen, onRespond, onPay, muted }: Props) {
+export function JogoCard({ event, state, onOpen, onRespond, onPay, muted, compact }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmDrop, setConfirmDrop] = useState(false);
   const canceled = event.status === "canceled";
@@ -80,24 +82,26 @@ export function JogoCard({ event, state, onOpen, onRespond, onPay, muted }: Prop
         muted && "opacity-70",
       )}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={onOpen}
-        className="h-auto w-full items-start justify-between gap-3 whitespace-normal p-0 text-left hover:bg-transparent"
-        aria-label={`Abrir ${event.title}`}
-      >
-        <span className="min-w-0">
-          <span className="block font-semibold text-foreground">{event.title}</span>
-          <span className="block text-sm font-normal text-muted-foreground">
-            {formatGameWhen(event.starts_at)} ·{" "}
-            {event.is_charged && event.game_fee_cents
-              ? formatCents(event.game_fee_cents)
-              : "grátis"}
+      {!compact && (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onOpen}
+          className="h-auto w-full items-start justify-between gap-3 whitespace-normal p-0 text-left hover:bg-transparent"
+          aria-label={`Abrir ${event.title}`}
+        >
+          <span className="min-w-0">
+            <span className="block font-semibold text-foreground">{event.title}</span>
+            <span className="block text-sm font-normal text-muted-foreground">
+              {formatGameWhen(event.starts_at)} ·{" "}
+              {event.is_charged && event.game_fee_cents
+                ? formatCents(event.game_fee_cents)
+                : "grátis"}
+            </span>
           </span>
-        </span>
-        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
-      </Button>
+          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+        </Button>
+      )}
 
       {canceled ? (
         <Chip tone="mute">Cancelado</Chip>

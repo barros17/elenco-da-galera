@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AbaSecao } from "@/components/AbaSecao";
 import { AbaElenco } from "@/components/AbaElenco";
-import { AbaJogos } from "@/components/AbaJogos";
+import { DetalheJogo } from "@/components/jogo/DetalheJogo";
+import { JogoFormDialog } from "@/components/jogo/JogoFormDialog";
 import { AbaPagamentos } from "@/components/AbaPagamentos";
 import { SectionHubSemSecao } from "@/components/SectionHubSemSecao";
 import { OnboardingCarta } from "@/components/OnboardingCarta";
@@ -748,7 +749,7 @@ function Index() {
                 </Button>
               </div>
             )}
-            {aba === "inicio" && !selectedEventId && search.dialogo !== "novo-jogo" && (
+            {aba === "inicio" && !selectedEventId && (
               <AbaInicio
                 players={players}
                 currentUserId={session.user.id}
@@ -791,63 +792,95 @@ function Index() {
               />
             )}
 
-            {aba === "inicio" && (selectedEventId || search.dialogo === "novo-jogo") && (
-              <AbaJogos
-                sectionId={section.section_id}
+            {aba === "inicio" && selectedEventId && !selectedEvent && (
+              <p className="py-12 text-center text-sm text-muted-foreground">Carregando jogo...</p>
+            )}
+
+            {aba === "inicio" && selectedEvent && (
+              <DetalheJogo
+                event={selectedEvent}
                 players={players}
                 currentUserId={session.user.id}
                 isAdmin={isAdmin}
-                events={events}
-                selectedEventId={selectedEventId}
+                gameStyles={gameStylesQuery.data ?? []}
                 attendance={attendance}
-                eventsLoading={eventsQuery.isLoading}
-                eventsError={eventsQuery.isError}
-                eventsErrorMessage={
-                  isMissingDatabaseTable(eventsQuery.error)
-                    ? "Aplique as migrations de eventos e presença no Supabase para habilitar os jogos."
-                    : "Não foi possível carregar os jogos."
-                }
                 attendanceLoading={
-                  attendanceQuery.isLoading ||
-                  (!!selectedEvent?.is_charged && eligibleQuery.isLoading)
+                  attendanceQuery.isLoading || (selectedEvent.is_charged && eligibleQuery.isLoading)
                 }
                 attendanceError={
-                  attendanceQuery.isError || (!!selectedEvent?.is_charged && eligibleQuery.isError)
+                  attendanceQuery.isError || (selectedEvent.is_charged && eligibleQuery.isError)
                 }
-                attendanceErrorMessage={
-                  isMissingDatabaseTable(attendanceQuery.error)
-                    ? "Aplique as migrations de eventos e presença no Supabase para habilitar as presenças."
-                    : "Não foi possível carregar as presenças."
-                }
-                confirmedPlayers={confirmedPlayers}
                 payments={payments}
                 eligibleIds={eligibleIds}
+                drawPlayers={confirmedPlayers}
                 missingPayers={missingPayers}
                 finance={financeQuery.data}
-                onPaymentsChanged={refreshPayments}
-                gameStyles={gameStylesQuery.data ?? []}
-                search={search}
-                onSelectEvent={setSelectedEventId}
-                onCreateEvent={handleCreateEvent}
-                onUpdateEvent={handleUpdateEvent}
-                onCancelEvent={(id) => handleEventAction(() => cancelFootballEvent(id), id)}
-                onReactivateEvent={(id) => handleEventAction(() => reactivateFootballEvent(id), id)}
-                onDeleteEvent={(id) => handleEventAction(() => deleteFootballEvent(id), id, true)}
-                onSetAttendance={async (eventId, playerId, status: AttendanceStatus) => {
-                  await updateEventAttendance(eventId, playerId, status);
-                  await queryClient.invalidateQueries({ queryKey: ["event-attendance", eventId] });
-                  await queryClient.invalidateQueries({ queryKey: ["section-attendance"] });
+                showTimes={search.visao === "times"}
+                onBack={() => setSelectedEventId(null)}
+                onEdit={() =>
+                  void navigate({
+                    search: (prev) => ({ ...prev, dialogo: "editar-jogo", id: selectedEvent.id }),
+                  })
+                }
+                onCancel={() =>
+                  handleEventAction(() => cancelFootballEvent(selectedEvent.id), selectedEvent.id)
+                }
+                onReactivate={() =>
+                  handleEventAction(
+                    () => reactivateFootballEvent(selectedEvent.id),
+                    selectedEvent.id,
+                  )
+                }
+                onDelete={() =>
+                  handleEventAction(
+                    () => deleteFootballEvent(selectedEvent.id),
+                    selectedEvent.id,
+                    true,
+                  )
+                }
+                onSetAttendance={async (playerId, status: AttendanceStatus) => {
+                  await updateEventAttendance(selectedEvent.id, playerId, status);
+                  await Promise.all([
+                    queryClient.invalidateQueries({
+                      queryKey: ["event-attendance", selectedEvent.id],
+                    }),
+                    queryClient.invalidateQueries({ queryKey: ["section-attendance"] }),
+                  ]);
                   await refreshPayments();
                 }}
-                onNavigate={(params) =>
-                  void navigate({ search: (prev) => ({ ...prev, ...params }) })
+                onPaymentsChanged={refreshPayments}
+                onOpenTimes={() =>
+                  void navigate({ search: (prev) => ({ ...prev, visao: "times" }) })
                 }
-                onCloseDialog={closeDialog}
-                {...(session.user.id && section
-                  ? {
-                      draftKey: `draft:v1:${session.user.id}:${section.section_id}:event:${selectedEventId ?? "new"}`,
-                    }
-                  : {})}
+                onCloseTimes={() =>
+                  void navigate({
+                    search: (prev) => {
+                      const { visao: _visao, ...rest } = prev;
+                      return rest;
+                    },
+                  })
+                }
+              />
+            )}
+
+            {isAdmin && (
+              <JogoFormDialog
+                open={search.dialogo === "novo-jogo" || search.dialogo === "editar-jogo"}
+                editingEvent={
+                  search.dialogo === "editar-jogo"
+                    ? (events.find((e) => e.id === search.id) ?? null)
+                    : null
+                }
+                sectionId={section.section_id}
+                gameStyles={gameStylesQuery.data ?? []}
+                finance={financeQuery.data}
+                attendanceCount={attendance.length}
+                draftKey={`draft:v1:${session.user.id}:${section.section_id}:event:${
+                  search.dialogo === "editar-jogo" ? (search.id ?? "new") : "new"
+                }`}
+                onClose={closeDialog}
+                onCreate={handleCreateEvent}
+                onUpdate={handleUpdateEvent}
               />
             )}
 

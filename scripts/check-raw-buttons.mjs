@@ -9,7 +9,6 @@ const exceptions = new Set([
   "src/components/campo/FifaPitch.tsx",
   "src/components/responsive-dialog.tsx",
   "src/components/AbaElenco.tsx",
-  "src/components/AbaJogos.tsx",
   "src/components/AbaSecao.tsx",
   "src/components/GameStylesPanel.tsx",
   "src/components/PlayerForm.tsx",
