@@ -18,6 +18,7 @@ import {
 } from "@/lib/event-location";
 import { type FootballEvent, type GameModality, type NewFootballEvent } from "@/lib/events";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft-storage";
+import { shouldSaveNewEventDraft } from "@/lib/event-dialog";
 
 function centsToInput(cents: number | null | undefined): string {
   return cents ? (cents / 100).toFixed(2).replace(".", ",") : "";
@@ -117,7 +118,7 @@ export function JogoFormDialog({
   }, [draftKey, open]);
 
   useEffect(() => {
-    if (!draftKey) return;
+    if (!draftKey || !shouldSaveNewEventDraft(open, editingEventId)) return;
     saveDraft(draftKey, {
       title,
       startsAt,
@@ -129,6 +130,8 @@ export function JogoFormDialog({
       locationLink,
     });
   }, [
+    open,
+    editingEventId,
     draftKey,
     title,
     startsAt,

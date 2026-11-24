@@ -66,6 +66,7 @@ import {
   updateFootballEvent,
 } from "@/lib/event-queries";
 import { withoutDialog } from "@/lib/navigation";
+import { attendanceEventIds, resolveEventDialog } from "@/lib/event-dialog";
 
 // ─── Search params ────────────────────────────────────────────────────────────
 
@@ -332,7 +333,7 @@ function Index() {
   });
   const events = eventsQuery.data ?? [];
 
-  const eventIdsKey = useMemo(() => events.map((e) => e.id).join(","), [events]);
+  const eventIdsKey = useMemo(() => attendanceEventIds(events, new Date()).join(","), [events]);
   const sectionAttendanceQuery = useQuery({
     queryKey: ["section-attendance", section?.section_id, eventIdsKey],
     queryFn: () => listAttendanceForEvents(eventIdsKey ? eventIdsKey.split(",") : []),
@@ -368,6 +369,13 @@ function Index() {
   }, [eventsQuery.data, navigate, search.jogo]);
 
   const selectedEvent = events.find((e) => e.id === selectedEventId) ?? null;
+
+  const eventDialog = resolveEventDialog(search.dialogo, search.id, events, eventsQuery.isSuccess);
+  useEffect(() => {
+    if (eventDialog.mode !== "missing") return;
+    toast.error("Jogo não encontrado ou sem permissão.");
+    void navigate({ replace: true, search: (prev) => withoutDialog(prev) });
+  }, [eventDialog.mode, navigate]);
 
   const attendanceQuery = useQuery({
     queryKey: ["event-attendance", selectedEvent?.id],
@@ -865,19 +873,13 @@ function Index() {
 
             {isAdmin && (
               <JogoFormDialog
-                open={search.dialogo === "novo-jogo" || search.dialogo === "editar-jogo"}
-                editingEvent={
-                  search.dialogo === "editar-jogo"
-                    ? (events.find((e) => e.id === search.id) ?? null)
-                    : null
-                }
+                open={eventDialog.mode === "new" || eventDialog.mode === "edit"}
+                editingEvent={eventDialog.mode === "edit" ? eventDialog.event : null}
                 sectionId={section.section_id}
                 gameStyles={gameStylesQuery.data ?? []}
                 finance={financeQuery.data}
                 attendanceCount={attendance.length}
-                draftKey={`draft:v1:${session.user.id}:${section.section_id}:event:${
-                  search.dialogo === "editar-jogo" ? (search.id ?? "new") : "new"
-                }`}
+                draftKey={`draft:v1:${session.user.id}:${section.section_id}:event:new`}
                 onClose={closeDialog}
                 onCreate={handleCreateEvent}
                 onUpdate={handleUpdateEvent}
