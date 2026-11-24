@@ -26,13 +26,20 @@ create policy "Users and admins can view card claims"
   to authenticated
   using (user_id = (select auth.uid()) or (select public.is_section_admin(section_id)));
 
--- Guard: user_id só muda de nulo para um usuário dentro de review_card_claim.
+-- Guard: user_id só muda de nulo para um usuário dentro de review_card_claim, e
+-- is_monthly só é definido pelo admin (set_player_monthly), inclusive na criação da carta.
 create or replace function public.section_players_guard()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
 as $$
 begin
+  if tg_op = 'INSERT' then
+    if new.is_monthly and coalesce(current_setting('app.player_monthly', true), '') <> 'on' then
+      raise exception 'Somente o administrador pode marcar mensalistas.';
+    end if;
+    return new;
+  end if;
   if new.section_id <> old.section_id then
     raise exception 'Não é possível mover a carta para outra seção ou participante.';
   end if;
@@ -50,6 +57,10 @@ begin
   return new;
 end;
 $$;
+
+create trigger section_players_guard_insert
+  before insert on public.section_players
+  for each row execute function public.section_players_guard();
 
 create or replace function public.list_unclaimed_section_cards(p_section_id uuid)
 returns table (id uuid, name text, "position" text, overall integer, photo_url text)

@@ -198,6 +198,19 @@ begin
     raise exception 'Virar mensalista deveria remover a cobrança pendente de jogo.';
   end if;
 
+  -- Jogo que já começou (ainda scheduled): tirar mensalista cria a cobrança
+  perform set_config('request.jwt.claim.sub', current_setting('t.admin'), true);
+  v_free_event := public.create_section_event(v_section, 'Começou', now() - interval '30 minutes',
+    now() + interval '30 minutes', 'futsal', null, null, null, null, null, null, true, 1500);
+  update public.event_attendance set status = 'CONFIRMED'
+  where event_id = v_free_event and player_id = v_monthly_player;
+  perform public.set_player_monthly(v_monthly_player, false);
+  if not exists (select 1 from public.payments where event_id = v_free_event
+                 and player_id = v_monthly_player and status = 'PENDING') then
+    raise exception 'Jogo já iniciado deveria receber a cobrança do ex-mensalista.';
+  end if;
+  perform public.set_player_monthly(v_monthly_player, true);
+
   -- Review Focus 3: REQUESTED e desconfirma → cobrança mantida, fora dos elegíveis
   perform set_config('request.jwt.claim.sub', current_setting('t.other'), true);
   perform public.request_payment_validation(v_other_payment);

@@ -171,7 +171,7 @@ begin
     select ea.event_id
     from public.event_attendance ea
     join public.events e on e.id = ea.event_id
-    where ea.player_id = new.id and e.status = 'scheduled' and e.starts_at >= now()
+    where ea.player_id = new.id and e.status = 'scheduled'
   loop
     perform public.sync_event_game_payments(v_event_id);
   end loop;

@@ -68,6 +68,21 @@ begin
   end;
   if not v_failed then raise exception 'Membro não deveria alterar is_monthly direto.'; end if;
 
+  -- Membro não cria carta já como mensalista
+  delete from public.section_players where id = v_player;
+  v_failed := false;
+  begin
+    insert into public.section_players (section_id, user_id, name, position, skills, created_by, is_monthly)
+    values (v_section, current_setting('test_finance.member_id')::uuid, 'Membro', 'ATA', '{}',
+            current_setting('test_finance.member_id')::uuid, true);
+  exception when undefined_function or undefined_column then raise; when others then v_failed := true;
+  end;
+  if not v_failed then raise exception 'Membro não deveria criar carta como mensalista.'; end if;
+  insert into public.section_players (section_id, user_id, name, position, skills, created_by)
+  values (v_section, current_setting('test_finance.member_id')::uuid, 'Membro', 'ATA', '{}',
+          current_setting('test_finance.member_id')::uuid)
+  returning id into v_player;
+
   -- Admin com chave inválida
   perform set_config('request.jwt.claim.sub', current_setting('test_finance.admin_id'), true);
   v_failed := false;
