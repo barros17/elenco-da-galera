@@ -172,9 +172,10 @@ export function DetalheJogo({
             {event.title}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeStyle: "short" }).format(
-              new Date(event.starts_at),
-            )}
+            {new Intl.DateTimeFormat("pt-BR-u-ca-gregory", {
+              dateStyle: "full",
+              timeStyle: "short",
+            }).format(new Date(event.starts_at))}
           </p>
           <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
             <span className="rounded-full border border-border px-2.5 py-0.5 text-muted-foreground">
@@ -349,6 +350,7 @@ export function DetalheJogo({
         finance={finance}
         onClose={() => setPayTarget(null)}
         onRequested={onPaymentsChanged}
+        isAdmin={isAdmin}
       />
 
       <AlertDialog

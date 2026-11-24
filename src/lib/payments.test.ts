@@ -9,6 +9,9 @@ import {
   monthStart,
   parseBRLToCents,
   PAYMENT_STATUS_LABELS,
+  shiftMonth,
+  formatMonthLabel,
+  formatDateTimeLabel,
   type Payment,
 } from "./payments";
 
@@ -143,5 +146,26 @@ describe("monthStart", () => {
   it("returns the first day of the local month", () => {
     expect(monthStart(new Date(2026, 11, 20, 23, 0))).toBe("2026-12-01");
     expect(monthStart("2026-01-31")).toBe("2026-01-01");
+  });
+});
+
+describe("shiftMonth", () => {
+  it("moves across years", () => {
+    expect(shiftMonth("2026-11-01", 1)).toBe("2026-12-01");
+    expect(shiftMonth("2026-12-01", 1)).toBe("2027-01-01");
+    expect(shiftMonth("2026-01-01", -1)).toBe("2025-12-01");
+  });
+});
+
+describe("formatMonthLabel", () => {
+  it("always uses the gregorian calendar in Portuguese", () => {
+    expect(formatMonthLabel("2026-11-01")).toBe("novembro de 2026");
+  });
+});
+
+describe("formatDateTimeLabel", () => {
+  it("writes a datetime-local value in full, gregorian", () => {
+    expect(formatDateTimeLabel("2026-11-27T20:00")).toBe("sexta-feira, 27/11/2026 às 20:00");
+    expect(formatDateTimeLabel("")).toBe("");
   });
 });

@@ -143,7 +143,11 @@ export function JogoCard({ event, state, onOpen, onRespond, onPay, muted, compac
         <p className="text-xs text-destructive">Recusado pelo admin: {pay.rejectionReason}</p>
       )}
 
-      {!state.canRespond && !canceled && (
+      {state.isPast && !state.owes && !canceled && (
+        <p className="text-xs text-muted-foreground">Jogo encerrado.</p>
+      )}
+
+      {!state.canRespond && !canceled && !state.isPast && (
         <p className="text-xs text-muted-foreground">
           Você poderá responder quando o admin aprovar sua carta.
         </p>

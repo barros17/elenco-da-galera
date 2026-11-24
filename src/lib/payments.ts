@@ -128,3 +128,41 @@ export function buildPixPayload(input: {
   const body = parts.join("");
   return body + crc16(body);
 }
+
+// Sempre calendário gregoriano: o calendário do aparelho (ex.: budista no iPhone) não vale aqui.
+const MONTH_LABEL = new Intl.DateTimeFormat("pt-BR-u-ca-gregory", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const DATETIME_LABEL_DATE = new Intl.DateTimeFormat("pt-BR-u-ca-gregory", {
+  weekday: "long",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+const DATETIME_LABEL_TIME = new Intl.DateTimeFormat("pt-BR-u-ca-gregory", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Soma meses a um "AAAA-MM-01". */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const index = y * 12 + (m - 1) + delta;
+  const year = Math.floor(index / 12);
+  return `${year}-${String((index % 12) + 1).padStart(2, "0")}-01`;
+}
+
+/** "novembro de 2026" a partir de "AAAA-MM-01". */
+export function formatMonthLabel(month: string): string {
+  return MONTH_LABEL.format(new Date(`${month}T00:00:00Z`));
+}
+
+/** "sexta-feira, 27/11/2026 às 20:00" a partir do valor de um campo datetime-local. */
+export function formatDateTimeLabel(value: string): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return `${DATETIME_LABEL_DATE.format(date)} às ${DATETIME_LABEL_TIME.format(date)}`;
+}

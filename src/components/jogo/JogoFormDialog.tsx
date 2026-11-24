@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Switch } from "@/components/ui/switch";
-import { formatCents, parseBRLToCents } from "@/lib/payments";
+import { formatCents, formatDateTimeLabel, parseBRLToCents } from "@/lib/payments";
 import type { SectionFinance } from "@/lib/sections";
 import type { GameStyle } from "@/lib/game-style-queries";
 import {
@@ -509,6 +509,11 @@ function EventFormDialog({
                 onChange={(e) => onChangeStartsAt(e.target.value)}
                 required
               />
+              {form.startsAt && (
+                <p className="text-xs text-muted-foreground">
+                  {formatDateTimeLabel(form.startsAt)}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="event-end">Término</Label>
@@ -519,6 +524,9 @@ function EventFormDialog({
                 onChange={(e) => onChangeEndsAt(e.target.value)}
                 required
               />
+              {form.endsAt && (
+                <p className="text-xs text-muted-foreground">{formatDateTimeLabel(form.endsAt)}</p>
+              )}
             </div>
           </div>
           <div className="space-y-2">

@@ -1,19 +1,26 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CalendarPlus, Hourglass, Wallet } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Hourglass, Wallet } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { AcoesPagamentoAdmin } from "@/components/AcoesPagamentoAdmin";
 import { PixPagamento } from "@/components/PixPagamento";
 import type { FootballEvent } from "@/lib/events";
 import {
   generateMonthlyPayments,
   getMonthSummary,
+  adminSetPaymentStatus,
   requestPaymentValidation,
 } from "@/lib/payment-queries";
-import { formatCents, monthStart, PAYMENT_STATUS_LABELS, type Payment } from "@/lib/payments";
+import {
+  formatCents,
+  formatMonthLabel,
+  monthStart,
+  PAYMENT_STATUS_LABELS,
+  shiftMonth,
+  type Payment,
+} from "@/lib/payments";
 import type { Player } from "@/lib/players";
 import type { SectionFinance } from "@/lib/sections";
 import { cn } from "@/lib/utils";
@@ -31,15 +38,13 @@ type Props = {
   onChanged: () => Promise<void>;
 };
 
-const MONTH_LABEL = new Intl.DateTimeFormat("pt-BR", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
+const DATE_LABEL = new Intl.DateTimeFormat("pt-BR-u-ca-gregory", {
+  day: "2-digit",
+  month: "2-digit",
 });
-const DATE_LABEL = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
 
 function monthLabel(month: string) {
-  return MONTH_LABEL.format(new Date(`${month}T00:00:00Z`));
+  return formatMonthLabel(month);
 }
 
 const STATUS_ORDER: Record<Payment["status"], number> = {
@@ -89,6 +94,12 @@ export function AbaPagamentos({
     [payments, ownPlayer?.id],
   );
 
+  const currentMonth = monthStart(new Date());
+  const currentMonthlyFee = payments.find(
+    (p) =>
+      p.player_id === ownPlayer?.id && p.kind === "monthly" && p.reference_month === currentMonth,
+  );
+
   const requested = useMemo(() => payments.filter((p) => p.status === "REQUESTED"), [payments]);
   const monthlyPlayers = useMemo(() => players.filter((p) => p.is_monthly), [players]);
   const monthlyByPlayer = useMemo(
@@ -108,7 +119,7 @@ export function AbaPagamentos({
   });
 
   const generateMutation = useMutation({
-    mutationFn: () => generateMonthlyPayments(sectionId, month),
+    mutationFn: (target?: string) => generateMonthlyPayments(sectionId, target ?? month),
     onSuccess: async (count) => {
       await onChanged();
       toast.success(
@@ -124,10 +135,12 @@ export function AbaPagamentos({
   async function requestValidation(paymentId: string) {
     setBusy(true);
     try {
-      await requestPaymentValidation(paymentId);
+      // O admin recebe o dinheiro: a própria cobrança dele já fica como paga.
+      if (isAdmin) await adminSetPaymentStatus(paymentId, "PAID");
+      else await requestPaymentValidation(paymentId);
       await onChanged();
       setOpenPix(null);
-      toast.success("Pedido enviado ao admin.");
+      toast.success(isAdmin ? "Pagamento registrado." : "Pedido enviado ao admin.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível enviar.");
     } finally {
@@ -163,10 +176,30 @@ export function AbaPagamentos({
             Minhas cobranças
           </h2>
         </div>
+        {ownPlayer?.is_monthly && !currentMonthlyFee && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border p-3 text-sm">
+            <span className="text-muted-foreground">
+              Sua mensalidade de {monthLabel(currentMonth)} ainda não foi gerada.
+            </span>
+            {isAdmin && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={generateMutation.isPending}
+                onClick={() => generateMutation.mutate(currentMonth)}
+              >
+                <CalendarPlus className="mr-1.5 h-4 w-4" />
+                Gerar agora
+              </Button>
+            )}
+          </div>
+        )}
         {!ownPlayer ? (
           <p className="text-sm text-muted-foreground">Crie sua carta para receber cobranças.</p>
         ) : myPayments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhuma cobrança por enquanto.</p>
+          ownPlayer.is_monthly && !currentMonthlyFee ? null : (
+            <p className="text-sm text-muted-foreground">Nenhuma cobrança por enquanto.</p>
+          )
         ) : (
           <ul className="space-y-2">
             {myPayments.map((payment) => (
@@ -205,7 +238,7 @@ export function AbaPagamentos({
                         disabled={busy}
                         onClick={() => void requestValidation(payment.id)}
                       >
-                        Já paguei, pedir validação
+                        {isAdmin ? "Já paguei (marcar como pago)" : "Já paguei, pedir validação"}
                       </Button>
                     </div>
                   </>
@@ -257,19 +290,36 @@ export function AbaPagamentos({
           <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="pay-month">Mês</Label>
-                <Input
-                  id="pay-month"
-                  type="month"
-                  value={month.slice(0, 7)}
-                  onChange={(e) => e.target.value && setMonth(`${e.target.value}-01`)}
-                  className="w-44"
-                />
+                <span id="pay-month-label" className="text-sm font-medium">
+                  Mês
+                </span>
+                <div
+                  className="flex items-center gap-1 rounded-lg border border-border"
+                  role="group"
+                  aria-labelledby="pay-month-label"
+                >
+                  <IconButton
+                    icon={<ChevronLeft className="h-4 w-4" />}
+                    aria-label="Mês anterior"
+                    onClick={() => setMonth(shiftMonth(month, -1))}
+                  />
+                  <span
+                    className="min-w-[10rem] text-center text-sm font-semibold"
+                    aria-live="polite"
+                  >
+                    {monthLabel(month)}
+                  </span>
+                  <IconButton
+                    icon={<ChevronRight className="h-4 w-4" />}
+                    aria-label="Próximo mês"
+                    onClick={() => setMonth(shiftMonth(month, 1))}
+                  />
+                </div>
               </div>
               <Button
                 type="button"
                 disabled={generateMutation.isPending}
-                onClick={() => generateMutation.mutate()}
+                onClick={() => generateMutation.mutate(month)}
               >
                 <CalendarPlus className="mr-2 h-4 w-4" />
                 Gerar mensalidades

@@ -196,6 +196,7 @@ export function AbaInicio({
         finance={finance}
         onClose={() => setPayTarget(null)}
         onRequested={onPaymentsChanged}
+        isAdmin={isAdmin}
       />
     </section>
   );

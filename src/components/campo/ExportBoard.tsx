@@ -23,7 +23,7 @@ export const ExportBoard = forwardRef<HTMLDivElement, ExportBoardProps>(
         <div className="font-display text-5xl font-black uppercase">Elenco da Galera</div>
         <h1 className="mt-2 text-3xl font-bold">{event.title}</h1>
         <p className="mt-2 text-lg text-white/75">
-          {new Intl.DateTimeFormat("pt-BR", {
+          {new Intl.DateTimeFormat("pt-BR-u-ca-gregory", {
             dateStyle: "short",
             timeStyle: "short",
           }).format(new Date(event.starts_at))}

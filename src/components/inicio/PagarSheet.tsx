@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { PixPagamento } from "@/components/PixPagamento";
-import { requestPaymentValidation } from "@/lib/payment-queries";
+import { adminSetPaymentStatus, requestPaymentValidation } from "@/lib/payment-queries";
 import type { SectionFinance } from "@/lib/sections";
 
 export type PagarTarget = {
@@ -18,19 +18,24 @@ type Props = {
   finance: SectionFinance | undefined;
   onClose: () => void;
   onRequested: () => Promise<void>;
+  /** O admin recebe o dinheiro: a própria cobrança dele vai direto para paga. */
+  isAdmin?: boolean | undefined;
 };
 
 /** Folha de pagamento: Pix (QR + copia e cola) e "Já paguei". */
-export function PagarSheet({ target, finance, onClose, onRequested }: Props) {
+export function PagarSheet({ target, finance, onClose, onRequested, isAdmin }: Props) {
   const [busy, setBusy] = useState(false);
 
   async function request() {
     if (!target) return;
     setBusy(true);
     try {
-      await requestPaymentValidation(target.paymentId);
+      if (isAdmin) await adminSetPaymentStatus(target.paymentId, "PAID");
+      else await requestPaymentValidation(target.paymentId);
       await onRequested();
-      toast.success("Pedido enviado. O admin vai confirmar o recebimento.");
+      toast.success(
+        isAdmin ? "Pagamento registrado." : "Pedido enviado. O admin vai confirmar o recebimento.",
+      );
       onClose();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível enviar o pedido.");
@@ -47,7 +52,11 @@ export function PagarSheet({ target, finance, onClose, onRequested }: Props) {
       description={target?.title ?? ""}
       footer={
         <Button type="button" className="w-full" disabled={busy} onClick={() => void request()}>
-          {busy ? "Enviando..." : "Já paguei, pedir validação"}
+          {busy
+            ? "Enviando..."
+            : isAdmin
+              ? "Já paguei (marcar como pago)"
+              : "Já paguei, pedir validação"}
         </Button>
       }
     >
