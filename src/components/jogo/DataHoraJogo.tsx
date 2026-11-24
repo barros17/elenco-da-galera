@@ -8,6 +8,10 @@ import { Label } from "@/components/ui/label";
 import { scheduleFrom, splitSchedule } from "@/lib/event-datetime";
 import { formatDateTimeLabel } from "@/lib/payments";
 
+// O iOS dá ao campo de horário uma largura mínima própria; sem isso ele invade a coluna ao lado.
+const TIME_INPUT =
+  "block w-full min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left";
+
 type Props = {
   startsAt: string;
   endsAt: string;
@@ -79,21 +83,23 @@ export function DataHoraJogo({ startsAt, endsAt, onChange }: Props) {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <Label htmlFor="event-start-time">Início</Label>
           <Input
             id="event-start-time"
             type="time"
+            className={TIME_INPUT}
             value={startTime}
             onChange={(e) => e.target.value && update({ startTime: e.target.value })}
             required
           />
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <Label htmlFor="event-end-time">Término</Label>
           <Input
             id="event-end-time"
             type="time"
+            className={TIME_INPUT}
             value={endTime}
             onChange={(e) => e.target.value && update({ endTime: e.target.value })}
             required
