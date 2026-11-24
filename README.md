@@ -8,6 +8,9 @@ Aplicativo para gerir seções, jogadores e sorteios equilibrados com autentica�
 - Jogos com modalidades fixas e estilos personalizados por seção, com confirmação de presença
 - Administração da lista de presença e sorteio apenas entre jogadores confirmados
 - Dois times equilibrados em campos com escalações editáveis e reservas
+- O app abre sempre em **Início**: a carta do jogador no topo e os jogos marcados logo abaixo, com Vou / Não vou / Pagar direto no cartão
+- Detalhe do jogo com uma lista única de presença e pagamento, e o botão "Sortear times"
+- Elenco em grade de cartas; toque numa carta para abrir grande
 - Primeiro acesso começa pela carta: o jogador cria a própria carta ou reivindica uma criada pelo admin ("Essa sou eu"), com aprovação do admin
 - Financeiro da seção: chave Pix, aluguel da quadra, mensalidade e valor avulso padrão
 - Jogos cobrados ou grátis; mensalistas pagam por mês, avulsos pagam por jogo
