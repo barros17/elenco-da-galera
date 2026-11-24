@@ -18,6 +18,9 @@ import { AbaSecao } from "@/components/AbaSecao";
 import { AbaElenco } from "@/components/AbaElenco";
 import { AbaJogos } from "@/components/AbaJogos";
 import { SectionHubSemSecao } from "@/components/SectionHubSemSecao";
+import { OnboardingCarta } from "@/components/OnboardingCarta";
+import { cancelCardClaim, claimCard, listMyCardClaims } from "@/lib/card-claim-queries";
+import { needsCardOnboarding } from "@/lib/card-claims";
 import {
   createPlayer,
   deletePlayer,
@@ -284,6 +287,20 @@ function Index() {
   });
   const players = playersQuery.data ?? EMPTY_PLAYERS;
 
+  const myClaimsQuery = useQuery({
+    queryKey: ["card-claims", section?.section_id, session?.user.id],
+    queryFn: () => listMyCardClaims(section!.section_id, session!.user.id),
+    enabled: !!session && !!section,
+    staleTime: 30_000,
+  });
+  const myClaims = myClaimsQuery.data ?? [];
+  const pendingClaim = myClaims.find((c) => c.status === "PENDING") ?? null;
+  const cardOnboarding =
+    session && section && playersQuery.isSuccess && myClaimsQuery.isSuccess
+      ? needsCardOnboarding(players, session.user.id, myClaims)
+      : "none";
+  const unclaimedPlayers = useMemo(() => players.filter((p) => p.user_id === null), [players]);
+
   const eventsQuery = useQuery({
     queryKey: ["section-events", section?.section_id],
     queryFn: () => listSectionEvents(section!.section_id, section!.is_admin),
@@ -343,7 +360,22 @@ function Index() {
       queryClient.invalidateQueries({ queryKey: ["section-members"] }),
       queryClient.invalidateQueries({ queryKey: ["players"] }),
       queryClient.invalidateQueries({ queryKey: ["event-attendance"] }),
+      queryClient.invalidateQueries({ queryKey: ["card-claims"] }),
     ]);
+  }
+
+  async function handleClaimCard(playerId: string) {
+    await claimCard(playerId);
+    await queryClient.invalidateQueries({ queryKey: ["card-claims"] });
+  }
+
+  async function handleCancelClaim(claimId: string) {
+    try {
+      await cancelCardClaim(claimId);
+      await queryClient.invalidateQueries({ queryKey: ["card-claims"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível cancelar o pedido.");
+    }
   }
 
   const removeMutation = useMutation({
@@ -455,6 +487,7 @@ function Index() {
   // ─── Render ──────────────────────────────────────────────────────────────────
 
   const hasSection = !!section;
+  const showOnboarding = cardOnboarding === "create";
   const isAdmin = section?.is_admin ?? false;
   return (
     <div className="min-h-dvh">
@@ -541,7 +574,7 @@ function Index() {
         className={cn(
           "mx-auto max-w-6xl min-w-0 px-[max(1rem,env(safe-area-inset-left))] py-6 pr-[max(1rem,env(safe-area-inset-right))]",
           // padding inferior: barra de abas fixas no mobile + safe area via variáveis
-          session && hasSection
+          session && hasSection && !showOnboarding
             ? "pb-[calc(var(--bottom-nav-height)+var(--safe-bottom)+1rem)] md:pb-8"
             : "pb-8",
         )}
@@ -588,9 +621,38 @@ function Index() {
             }
             onRetry={() => void playersQuery.refetch()}
           />
+        ) : showOnboarding ? (
+          <OnboardingCarta
+            unclaimedPlayers={unclaimedPlayers}
+            onCreate={(input) => handleSubmitPlayerById(null, input)}
+            onClaim={handleClaimCard}
+            draftKey={`draft:v1:${session.user.id}:${section.section_id}:onboarding`}
+          />
         ) : (
           /* ── Abas ────────────────────────────────────────────────────────── */
           <>
+            {pendingClaim && (
+              <div
+                role="status"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-foreground"
+              >
+                <span>
+                  Aguardando o admin confirmar que a carta{" "}
+                  <strong>
+                    {players.find((p) => p.id === pendingClaim.player_id)?.name ?? "escolhida"}
+                  </strong>{" "}
+                  é sua.
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleCancelClaim(pendingClaim.id)}
+                >
+                  Cancelar pedido
+                </Button>
+              </div>
+            )}
             {aba === "jogos" && (
               <AbaJogos
                 sectionId={section.section_id}
@@ -673,7 +735,7 @@ function Index() {
       </main>
 
       {/* ── Barra de abas (mobile: fixed bottom; desktop: no header) ─────────── */}
-      {session && !authLoading && hasSection && (
+      {session && !authLoading && hasSection && !showOnboarding && (
         <>
           {/* Mobile: barra inferior fixa */}
           <nav
