@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AbaSecao } from "@/components/AbaSecao";
 import { AbaElenco } from "@/components/AbaElenco";
+import { PlayerFormDialog } from "@/components/PlayerFormDialog";
 import { DetalheJogo } from "@/components/jogo/DetalheJogo";
 import { JogoFormDialog } from "@/components/jogo/JogoFormDialog";
 import { AbaPagamentos } from "@/components/AbaPagamentos";
@@ -65,7 +66,7 @@ import {
   updateEventAttendance,
   updateFootballEvent,
 } from "@/lib/event-queries";
-import { withoutDialog } from "@/lib/navigation";
+import { withDialog, withoutDialog } from "@/lib/navigation";
 import { attendanceEventIds, resolveEventDialog } from "@/lib/event-dialog";
 
 // ─── Search params ────────────────────────────────────────────────────────────
@@ -790,8 +791,9 @@ function Index() {
                 onEditCard={() => {
                   const own = players.find((p) => p.user_id === session.user.id);
                   if (!own) return;
+                  // Mantém a aba atual: salvar ou cancelar volta para o Início.
                   void navigate({
-                    search: { aba: "elenco", dialogo: "editar-jogador", id: own.id },
+                    search: (prev) => withDialog(prev, "editar-jogador", own.id),
                   });
                 }}
                 onCancelClaim={() => pendingClaim && void handleCancelClaim(pendingClaim.id)}
@@ -891,19 +893,25 @@ function Index() {
                 players={players}
                 currentUserId={session.user.id}
                 isAdmin={isAdmin}
-                search={search}
                 onDelete={(p) => removeMutation.mutate(p.id)}
                 {...(isAdmin ? { onToggleMonthly: (p: Player) => monthlyMutation.mutate(p) } : {})}
-                onSubmitPlayer={handleSubmitPlayerById}
                 onNavigate={(params) =>
                   void navigate({ search: (prev) => ({ ...prev, ...params }) })
                 }
-                onCloseDialog={closeDialog}
-                {...(session.user.id && section
-                  ? { draftKeyPrefix: `draft:v1:${session.user.id}:${section.section_id}` }
-                  : {})}
               />
             )}
+
+            {/* Formulário do jogador: aberto pela URL em qualquer aba, fecha na mesma aba. */}
+            <PlayerDialogHost
+              players={players}
+              currentUserId={session.user.id}
+              isAdmin={isAdmin}
+              dialogo={search.dialogo}
+              id={search.id}
+              draftKeyPrefix={`draft:v1:${session.user.id}:${section.section_id}`}
+              onSubmitPlayer={handleSubmitPlayerById}
+              onClose={closeDialog}
+            />
 
             {aba === "pagamentos" && (
               <AbaPagamentos
@@ -1051,5 +1059,67 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
         Tentar novamente
       </Button>
     </div>
+  );
+}
+
+function PlayerDialogHost({
+  players,
+  currentUserId,
+  isAdmin,
+  dialogo,
+  id,
+  draftKeyPrefix,
+  onSubmitPlayer,
+  onClose,
+}: {
+  players: Player[];
+  currentUserId: string;
+  isAdmin: boolean;
+  dialogo: AppSearch["dialogo"];
+  id: string | undefined;
+  draftKeyPrefix: string;
+  onSubmitPlayer: (id: string | null, input: PlayerInput) => Promise<Player>;
+  onClose: () => void;
+}) {
+  const isNewPlayer = dialogo === "novo-jogador";
+  const editingId = dialogo === "editar-jogador" ? (id ?? null) : null;
+  const editingPlayer = editingId ? (players.find((p) => p.id === editingId) ?? null) : null;
+  const ownPlayer = players.find((p) => p.user_id === currentUserId) ?? null;
+
+  useEffect(() => {
+    if (dialogo === "editar-jogador" && editingId && !editingPlayer) {
+      toast.error("Jogador não encontrado ou sem permissão.");
+      onClose();
+    }
+  }, [dialogo, editingId, editingPlayer, onClose]);
+
+  async function handleSubmit(input: PlayerInput): Promise<Player> {
+    if (editingId && !editingPlayer) {
+      throw new Error("Jogador não encontrado ou sem permissão.");
+    }
+    const targetId = editingId ?? (ownPlayer && !isNewPlayer ? ownPlayer.id : null);
+    return onSubmitPlayer(targetId, input);
+  }
+
+  function handleDone(saved: Player) {
+    onClose();
+    // No Elenco, rola até a carta salva; nas outras abas o elemento não existe.
+    setTimeout(() => {
+      const el = document.getElementById(`player-card-${saved.id}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 100);
+  }
+
+  return (
+    <PlayerFormDialog
+      open={isNewPlayer || !!editingPlayer}
+      onOpenChange={(open) => !open && onClose()}
+      editing={isNewPlayer ? null : editingPlayer}
+      isNew={isNewPlayer}
+      isAdmin={isAdmin}
+      onSubmit={handleSubmit}
+      onDone={handleDone}
+      draftKey={`${draftKeyPrefix}:player:${isNewPlayer ? "new" : (editingId ?? "self")}`}
+    />
   );
 }

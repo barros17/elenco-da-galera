@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CalendarCheck2, Plus, Search, Trash2, Pencil } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,10 +13,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PlayerCard } from "@/components/PlayerCard";
-import { PlayerFormDialog } from "@/components/PlayerFormDialog";
 import { POSITION_LABELS, type Player } from "@/lib/players";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
-import type { PlayerInput } from "@/lib/player-queries";
 import type { AppSearch } from "@/routes/index";
 
 const POSITIONS_FILTER = ["GOL", "ZAG", "LAT", "VOL", "MEI", "ATA"] as const;
@@ -26,12 +23,8 @@ type Props = {
   players: Player[];
   currentUserId: string;
   isAdmin: boolean;
-  search: AppSearch;
   onDelete: (player: Player) => void;
-  onSubmitPlayer: (id: string | null, input: PlayerInput) => Promise<Player>;
   onNavigate: (params: Partial<AppSearch>) => void;
-  onCloseDialog: () => void;
-  draftKeyPrefix?: string;
   /** Só admin: marca/desmarca a carta como mensalista. */
   onToggleMonthly?: (player: Player) => void;
 };
@@ -48,12 +41,8 @@ export function AbaElenco({
   players,
   currentUserId,
   isAdmin,
-  search,
   onDelete,
-  onSubmitPlayer,
   onNavigate,
-  onCloseDialog,
-  draftKeyPrefix,
   onToggleMonthly,
 }: Props) {
   const [query, setQuery] = useState("");
@@ -63,43 +52,9 @@ export function AbaElenco({
 
   const ownPlayer = players.find((p) => p.user_id === currentUserId) ?? null;
 
-  // Diálogo ativo vindo da URL
-  const dialogoAberto = search.dialogo === "novo-jogador" || search.dialogo === "editar-jogador";
-  const editingId = search.dialogo === "editar-jogador" ? (search.id ?? null) : null;
-  const editingPlayer = editingId ? (players.find((p) => p.id === editingId) ?? null) : null;
-  const isNewPlayer = search.dialogo === "novo-jogador";
-
-  useEffect(() => {
-    if (search.dialogo === "editar-jogador" && editingId && !editingPlayer) {
-      toast.error("Jogador não encontrado ou sem permissão.");
-      onCloseDialog();
-    }
-  }, [editingId, editingPlayer, onCloseDialog, search.dialogo]);
-
+  // O formulário do jogador é renderizado pela rota (index.tsx), para abrir em qualquer aba.
   function openDialog(dialogo: "novo-jogador" | "editar-jogador", id?: string) {
     onNavigate({ dialogo, ...(id ? { id } : {}) });
-  }
-
-  function closeDialog() {
-    onCloseDialog();
-  }
-
-  async function handleSubmit(input: PlayerInput): Promise<Player> {
-    if (editingId && !editingPlayer) {
-      throw new Error("Jogador não encontrado ou sem permissão.");
-    }
-    const targetId = editingId ?? (ownPlayer && !isNewPlayer ? ownPlayer.id : null);
-    const saved = await onSubmitPlayer(targetId, input);
-    return saved;
-  }
-
-  function handleDone(saved: Player) {
-    closeDialog();
-    // Scroll até a carta salva
-    setTimeout(() => {
-      const el = document.getElementById(`player-card-${saved.id}`);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 100);
   }
 
   const filtered = useMemo(() => {
@@ -301,20 +256,6 @@ export function AbaElenco({
           </div>
         )}
       </ResponsiveDialog>
-
-      {/* ── Pop-up de jogador ─────────────────────────────────────────────── */}
-      <PlayerFormDialog
-        open={dialogoAberto && (isNewPlayer || !!editingPlayer)}
-        onOpenChange={(open) => !open && closeDialog()}
-        editing={isNewPlayer ? null : editingPlayer}
-        isNew={isNewPlayer}
-        isAdmin={isAdmin}
-        onSubmit={handleSubmit}
-        onDone={handleDone}
-        {...(draftKeyPrefix
-          ? { draftKey: `${draftKeyPrefix}:player:${isNewPlayer ? "new" : (editingId ?? "self")}` }
-          : {})}
-      />
 
       {/* ── AlertDialog excluir jogador ───────────────────────────────────── */}
       <AlertDialog
