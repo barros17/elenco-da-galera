@@ -6,9 +6,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { CartaFaixa } from "@/components/inicio/CartaFaixa";
 import { JogoCard } from "@/components/inicio/JogoCard";
 import { PagarSheet, type PagarTarget } from "@/components/inicio/PagarSheet";
+import { DesfazerPagamento } from "@/components/DesfazerPagamento";
 import type { AttendanceStatus, EventAttendance, FootballEvent } from "@/lib/events";
 import { buildGameCardState, splitHomeEvents, type GameCardState } from "@/lib/game-cards";
-import type { Payment } from "@/lib/payments";
+import { canUndoPayment, type Payment } from "@/lib/payments";
 import type { Player } from "@/lib/players";
 import type { SectionFinance } from "@/lib/sections";
 import type { AppSearch } from "@/routes/index";
@@ -71,6 +72,17 @@ export function AbaInicio({
   }, [events, myPlayer, attendance, payments]);
   const { upcoming, previous, canceled } = splitHomeEvents(events, states);
 
+  /** "Desfazer pagamento" da própria cobrança; o aviso de cobrança validada só nos jogos ativos. */
+  function paymentAction(state: GameCardState, muted?: boolean) {
+    const record = state.myPayment;
+    if (!record) return undefined;
+    const undo = canUndoPayment(record, { isAdmin, isOwner: true });
+    if (undo.action === null && (!undo.message || muted)) return undefined;
+    return (
+      <DesfazerPagamento payment={record} isAdmin={isAdmin} isOwner onChanged={onPaymentsChanged} />
+    );
+  }
+
   function card(event: FootballEvent, muted?: boolean) {
     const state = states.get(event.id)!;
     return (
@@ -79,6 +91,7 @@ export function AbaInicio({
         event={event}
         state={state}
         muted={muted}
+        paymentAction={paymentAction(state, muted)}
         onOpen={() => onOpenEvent(event.id)}
         onRespond={async (status) => {
           if (!myPlayer) return;

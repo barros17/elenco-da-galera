@@ -414,6 +414,7 @@ export type Database = {
         Returns: undefined;
       };
       request_payment_validation: { Args: { p_payment_id: string }; Returns: undefined };
+      cancel_payment_request: { Args: { p_payment_id: string }; Returns: undefined };
       review_payment: {
         Args: { p_payment_id: string; p_approve: boolean; p_reason?: string | null };
         Returns: undefined;

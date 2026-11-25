@@ -122,6 +122,29 @@ begin
     raise exception 'Pedido de validação não registrado.';
   end if;
 
+  -- Outro jogador não desfaz o pedido alheio
+  perform set_config('request.jwt.claim.sub', current_setting('t.other'), true);
+  v_failed := false;
+  begin
+    perform public.cancel_payment_request(v_payment);
+  exception when undefined_function or undefined_column then raise; when others then v_failed := true;
+  end;
+  if not v_failed then raise exception 'Só o dono deveria desfazer o pedido.'; end if;
+
+  -- Dono desfaz o "Já paguei" e pede de novo
+  perform set_config('request.jwt.claim.sub', current_setting('t.member'), true);
+  perform public.cancel_payment_request(v_payment);
+  if (select status || '|' || coalesce(requested_at::text, 'null') from public.payments where id = v_payment) <> 'PENDING|null' then
+    raise exception 'Desfazer pedido deveria voltar para PENDING sem requested_at.';
+  end if;
+  v_failed := false;
+  begin
+    perform public.cancel_payment_request(v_payment);
+  exception when undefined_function or undefined_column then raise; when others then v_failed := true;
+  end;
+  if not v_failed then raise exception 'Cobrança pendente não deveria ser desfeita.'; end if;
+  perform public.request_payment_validation(v_payment);
+
   -- Membro não revisa
   v_failed := false;
   begin
@@ -148,6 +171,19 @@ begin
   if (select status from public.payments where id = v_payment) <> 'PAID' then
     raise exception 'Aprovação não registrada.';
   end if;
+
+  -- Jogador não desfaz cobrança já validada pelo admin
+  perform set_config('request.jwt.claim.sub', current_setting('t.member'), true);
+  v_failed := false;
+  begin
+    perform public.cancel_payment_request(v_payment);
+  exception when undefined_function or undefined_column then raise; when others then v_failed := true;
+  end;
+  if not v_failed then raise exception 'Jogador não deveria desfazer cobrança paga.'; end if;
+  if (select status from public.payments where id = v_payment) <> 'PAID' then
+    raise exception 'Cobrança paga não deveria mudar.';
+  end if;
+  perform set_config('request.jwt.claim.sub', current_setting('t.admin'), true);
 
   -- Elegíveis: só o pago (mensalista ainda sem mensalidade, outro sem pagar)
   select coalesce(array_agg(x), '{}') into v_eligible from public.get_event_draw_eligible(v_event) as x;

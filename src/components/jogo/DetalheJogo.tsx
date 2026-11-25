@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { JogoCard } from "@/components/inicio/JogoCard";
 import { PagarSheet, type PagarTarget } from "@/components/inicio/PagarSheet";
+import { DesfazerPagamento } from "@/components/DesfazerPagamento";
 import { ListaJogadores } from "@/components/jogo/ListaJogadores";
 import { TeamsStep } from "@/components/TeamsStep";
 import { eventActions } from "@/lib/event-management";
@@ -246,6 +247,17 @@ export function DetalheJogo({
               event={event}
               state={state}
               onOpen={() => undefined}
+              paymentAction={
+                state.myPayment &&
+                (state.myPayment.status === "REQUESTED" || state.myPayment.status === "PAID") ? (
+                  <DesfazerPagamento
+                    payment={state.myPayment}
+                    isAdmin={isAdmin}
+                    isOwner
+                    onChanged={onPaymentsChanged}
+                  />
+                ) : undefined
+              }
               onRespond={async (status) => {
                 if (myPlayer) await setAttendance(myPlayer.id, status);
               }}

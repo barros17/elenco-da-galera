@@ -23,6 +23,8 @@ export type GameCardState = {
   canRespond: boolean;
   response: AttendanceStatus | null;
   payment: PaymentChip | null;
+  /** Cobrança do usuário neste jogo (para "Desfazer pagamento"); nula se não houver. */
+  myPayment: Pick<Payment, "id" | "status"> | null;
   confirmedCount: number;
   capacity: number;
   isPast: boolean;
@@ -81,10 +83,15 @@ export function buildGameCardState(input: {
   const response = mine?.status ?? null;
   const payment =
     myPlayer && response === "CONFIRMED" ? paymentChip(event, myPlayer, payments) : null;
+  const record =
+    myPlayer && response === "CONFIRMED" && event.is_charged
+      ? relevantPayment(event, myPlayer, payments)
+      : undefined;
   return {
     canRespond: myPlayer !== null,
     response,
     payment,
+    myPayment: record ? { id: record.id, status: record.status } : null,
     confirmedCount: rows.filter((a) => a.status === "CONFIRMED").length,
     capacity: 2 * event.formation.players_per_team,
     isPast: new Date(event.ends_at).getTime() < now.getTime(),

@@ -42,6 +42,21 @@ export async function requestPaymentValidation(paymentId: string): Promise<void>
   if (error) throw error;
 }
 
+/** Jogador desfaz o próprio "Já paguei" enquanto aguarda o admin (REQUESTED → PENDING). */
+export async function cancelPaymentRequest(paymentId: string): Promise<void> {
+  const { error } = await supabase.rpc("cancel_payment_request", { p_payment_id: paymentId });
+  if (error) throw error;
+}
+
+/** Executa o desfazer decidido por `canUndoPayment`. */
+export async function undoPayment(
+  paymentId: string,
+  action: "cancel-request" | "admin-reopen",
+): Promise<void> {
+  if (action === "admin-reopen") await adminSetPaymentStatus(paymentId, "PENDING");
+  else await cancelPaymentRequest(paymentId);
+}
+
 export async function reviewPayment(
   paymentId: string,
   approve: boolean,

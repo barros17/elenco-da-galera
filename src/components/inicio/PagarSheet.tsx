@@ -3,7 +3,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { PixPagamento } from "@/components/PixPagamento";
-import { adminSetPaymentStatus, requestPaymentValidation } from "@/lib/payment-queries";
+import {
+  adminSetPaymentStatus,
+  requestPaymentValidation,
+  undoPayment,
+} from "@/lib/payment-queries";
 import type { SectionFinance } from "@/lib/sections";
 
 export type PagarTarget = {
@@ -30,11 +34,27 @@ export function PagarSheet({ target, finance, onClose, onRequested, isAdmin }: P
     if (!target) return;
     setBusy(true);
     try {
-      if (isAdmin) await adminSetPaymentStatus(target.paymentId, "PAID");
-      else await requestPaymentValidation(target.paymentId);
+      const paymentId = target.paymentId;
+      if (isAdmin) await adminSetPaymentStatus(paymentId, "PAID");
+      else await requestPaymentValidation(paymentId);
       await onRequested();
       toast.success(
         isAdmin ? "Pagamento registrado." : "Pedido enviado. O admin vai confirmar o recebimento.",
+        {
+          action: {
+            label: "Desfazer",
+            onClick: () => {
+              void undoPayment(paymentId, isAdmin ? "admin-reopen" : "cancel-request")
+                .then(onRequested)
+                .then(() => toast.success("Cobrança marcada como não paga."))
+                .catch((error: unknown) =>
+                  toast.error(
+                    error instanceof Error ? error.message : "Não foi possível desfazer.",
+                  ),
+                );
+            },
+          },
+        },
       );
       onClose();
     } catch (error) {

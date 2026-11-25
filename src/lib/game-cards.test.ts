@@ -149,6 +149,19 @@ describe("buildGameCardState", () => {
     ).toBe(true);
   });
 
+  it("exposes my payment record so the card can offer undo", () => {
+    const base = { event: charged, myPlayer: me, now: NOW };
+    const requested = pay("me", { status: "REQUESTED" });
+    expect(
+      buildGameCardState({ ...base, attendance: [att("me", "CONFIRMED")], payments: [requested] })
+        .myPayment,
+    ).toEqual({ id: requested.id, status: "REQUESTED" });
+    expect(
+      buildGameCardState({ ...base, attendance: [att("me", "DECLINED")], payments: [requested] })
+        .myPayment,
+    ).toBeNull();
+  });
+
   it("confirmed walk-in without charge yet", () => {
     const s = buildGameCardState({
       event: charged,
@@ -246,6 +259,7 @@ describe("splitHomeEvents", () => {
     canRespond: true,
     response: null,
     payment: null,
+    myPayment: null,
     confirmedCount: 0,
     capacity: 10,
     isPast: false,
@@ -280,6 +294,7 @@ describe("needsDropOutWarning", () => {
     canRespond: true,
     response: "CONFIRMED",
     payment,
+    myPayment: null,
     confirmedCount: 1,
     capacity: 10,
     isPast: false,

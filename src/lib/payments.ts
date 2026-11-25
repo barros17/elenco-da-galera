@@ -166,3 +166,29 @@ export function formatDateTimeLabel(value: string): string {
   if (!Number.isFinite(date.getTime())) return "";
   return `${DATETIME_LABEL_DATE.format(date)} às ${DATETIME_LABEL_TIME.format(date)}`;
 }
+
+export const PAID_UNDO_BLOCKED_MESSAGE =
+  "Pagamento confirmado pelo admin. Para estornar, fale com ele.";
+
+/** O que dá para fazer para desfazer um "Já paguei" (o banco confere de novo). */
+export type PaymentUndo =
+  | { action: "cancel-request" | "admin-reopen"; message: null }
+  | { action: null; message: string | null };
+
+/**
+ * Jogador desfaz o próprio pedido enquanto aguarda o admin (REQUESTED → PENDING).
+ * Admin desfaz a própria cobrança paga (PAID → PENDING). Jogador não desfaz cobrança validada.
+ */
+export function canUndoPayment(
+  payment: Pick<Payment, "status">,
+  { isAdmin, isOwner }: { isAdmin: boolean; isOwner: boolean },
+): PaymentUndo {
+  if (!isOwner) return { action: null, message: null };
+  if (payment.status === "REQUESTED") return { action: "cancel-request", message: null };
+  if (payment.status === "PAID") {
+    return isAdmin
+      ? { action: "admin-reopen", message: null }
+      : { action: null, message: PAID_UNDO_BLOCKED_MESSAGE };
+  }
+  return { action: null, message: null };
+}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPixPayload,
+  canUndoPayment,
+  PAID_UNDO_BLOCKED_MESSAGE,
   crc16,
   formatCents,
   groupGamePaymentList,
@@ -167,5 +169,39 @@ describe("formatDateTimeLabel", () => {
   it("writes a datetime-local value in full, gregorian", () => {
     expect(formatDateTimeLabel("2026-11-27T20:00")).toBe("sexta-feira, 27/11/2026 às 20:00");
     expect(formatDateTimeLabel("")).toBe("");
+  });
+});
+
+describe("canUndoPayment", () => {
+  const player = { isAdmin: false, isOwner: true };
+  const admin = { isAdmin: true, isOwner: true };
+
+  it("jogador desfaz o próprio pedido aguardando validação", () => {
+    expect(canUndoPayment(payment({ status: "REQUESTED" }), player)).toEqual({
+      action: "cancel-request",
+      message: null,
+    });
+  });
+
+  it("jogador não desfaz cobrança já validada pelo admin", () => {
+    expect(canUndoPayment(payment({ status: "PAID" }), player)).toEqual({
+      action: null,
+      message: PAID_UNDO_BLOCKED_MESSAGE,
+    });
+  });
+
+  it("admin reabre a própria cobrança paga", () => {
+    expect(canUndoPayment(payment({ status: "PAID" }), admin)).toEqual({
+      action: "admin-reopen",
+      message: null,
+    });
+  });
+
+  it("nada a desfazer em pendente, liberada ou cobrança de outra pessoa", () => {
+    expect(canUndoPayment(payment({ status: "PENDING" }), player).action).toBeNull();
+    expect(canUndoPayment(payment({ status: "WAIVED" }), admin).action).toBeNull();
+    expect(
+      canUndoPayment(payment({ status: "REQUESTED" }), { isAdmin: true, isOwner: false }).action,
+    ).toBeNull();
   });
 });

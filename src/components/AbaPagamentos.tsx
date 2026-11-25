@@ -6,12 +6,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AcoesPagamentoAdmin } from "@/components/AcoesPagamentoAdmin";
 import { PixPagamento } from "@/components/PixPagamento";
+import { DesfazerPagamento } from "@/components/DesfazerPagamento";
 import type { FootballEvent } from "@/lib/events";
 import {
   generateMonthlyPayments,
   getMonthSummary,
   adminSetPaymentStatus,
   requestPaymentValidation,
+  undoPayment,
 } from "@/lib/payment-queries";
 import {
   formatCents,
@@ -140,7 +142,19 @@ export function AbaPagamentos({
       else await requestPaymentValidation(paymentId);
       await onChanged();
       setOpenPix(null);
-      toast.success(isAdmin ? "Pagamento registrado." : "Pedido enviado ao admin.");
+      toast.success(isAdmin ? "Pagamento registrado." : "Pedido enviado ao admin.", {
+        action: {
+          label: "Desfazer",
+          onClick: () => {
+            void undoPayment(paymentId, isAdmin ? "admin-reopen" : "cancel-request")
+              .then(onChanged)
+              .then(() => toast.success("Cobrança marcada como não paga."))
+              .catch((error: unknown) =>
+                toast.error(error instanceof Error ? error.message : "Não foi possível desfazer."),
+              );
+          },
+        },
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível enviar.");
     } finally {
@@ -242,6 +256,16 @@ export function AbaPagamentos({
                       </Button>
                     </div>
                   </>
+                )}
+                {(payment.status === "REQUESTED" || payment.status === "PAID") && (
+                  <div className="flex flex-wrap gap-2">
+                    <DesfazerPagamento
+                      payment={payment}
+                      isAdmin={isAdmin}
+                      isOwner
+                      onChanged={onChanged}
+                    />
+                  </div>
                 )}
               </li>
             ))}

@@ -26,6 +26,8 @@ type Props = {
   muted?: boolean | undefined;
   /** Sem cabeçalho clicável (uso dentro do detalhe do jogo). */
   compact?: boolean | undefined;
+  /** Ação sobre a própria cobrança (ex.: "Desfazer pagamento"), decidida fora do cartão. */
+  paymentAction?: React.ReactNode;
 };
 
 function Chip({
@@ -50,7 +52,16 @@ function Chip({
   );
 }
 
-export function JogoCard({ event, state, onOpen, onRespond, onPay, muted, compact }: Props) {
+export function JogoCard({
+  event,
+  state,
+  onOpen,
+  onRespond,
+  onPay,
+  muted,
+  compact,
+  paymentAction,
+}: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmDrop, setConfirmDrop] = useState(false);
   const canceled = event.status === "canceled";
@@ -142,6 +153,8 @@ export function JogoCard({ event, state, onOpen, onRespond, onPay, muted, compac
       {pay?.kind === "pay" && pay.rejectionReason && (
         <p className="text-xs text-destructive">Recusado pelo admin: {pay.rejectionReason}</p>
       )}
+
+      {!canceled && paymentAction && <div className="flex flex-wrap gap-2">{paymentAction}</div>}
 
       {state.isPast && !state.owes && !canceled && (
         <p className="text-xs text-muted-foreground">Jogo encerrado.</p>
