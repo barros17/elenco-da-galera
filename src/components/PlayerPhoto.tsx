@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isPlayerPhotoStoragePath } from "@/lib/player-photo-utils";
+import { isAvatarStoragePath } from "@/lib/profile";
 
 const SIGNED_URL_EXPIRES_IN_SECONDS = 60 * 60;
 const SIGNED_URL_STALE_TIME_MS = 45 * 60 * 1000;
@@ -23,6 +24,29 @@ async function createSignedPlayerPhotoUrl(path: string): Promise<string> {
     throw error;
   }
   return data.signedUrl;
+}
+
+/**
+ * URL exibível de uma foto guardada no bucket privado (carta ou avatar): gera a URL assinada
+ * para caminhos do bucket e repassa URLs antigas (http/data) como estão.
+ */
+export function useStoredPhotoSrc(photoUrl: string | null | undefined): string | null {
+  const source = photoUrl || null;
+  const storedPath =
+    isPlayerPhotoStoragePath(source) || isAvatarStoragePath(source) ? source : null;
+  const signedUrlQuery = useQuery({
+    queryKey: ["player-photo-signed-url", storedPath],
+    queryFn: () => {
+      if (!storedPath) throw new Error("O caminho da foto não é válido.");
+      return createSignedPlayerPhotoUrl(storedPath);
+    },
+    enabled: storedPath !== null,
+    staleTime: SIGNED_URL_STALE_TIME_MS,
+    gcTime: SIGNED_URL_STALE_TIME_MS,
+    retry: false,
+  });
+  if (storedPath) return signedUrlQuery.data ?? null;
+  return source && /^(https?:|data:image[/])/.test(source) ? source : null;
 }
 
 export function PlayerPhoto({ photoUrl, alt, className, fallback = null, ariaHidden }: Props) {

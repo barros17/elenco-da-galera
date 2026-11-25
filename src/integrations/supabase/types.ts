@@ -8,6 +8,24 @@ export type Database = {
   };
   public: {
     Tables: {
+      profiles: {
+        Row: {
+          user_id: string;
+          avatar_path: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          avatar_path?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          avatar_path?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       events: {
         Row: {
           canceled_at: string | null;

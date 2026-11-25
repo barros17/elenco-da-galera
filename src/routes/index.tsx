@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { House, ClipboardList, LogOut, Settings, User, Wallet } from "lucide-react";
+import { House, ClipboardList, Settings, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { Toaster } from "@/components/ui/sonner";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { AbaSecao } from "@/components/AbaSecao";
+import { AccountMenu } from "@/components/AccountMenu";
 import { AbaElenco } from "@/components/AbaElenco";
 import { PlayerFormDialog } from "@/components/PlayerFormDialog";
 import { DetalheJogo } from "@/components/jogo/DetalheJogo";
@@ -305,6 +297,7 @@ function Index() {
     staleTime: 5 * 60_000,
   });
   const players = playersQuery.data ?? EMPTY_PLAYERS;
+  const ownPlayer = session ? (players.find((p) => p.user_id === session.user.id) ?? null) : null;
 
   const myClaimsQuery = useQuery({
     queryKey: ["card-claims", section?.section_id, session?.user.id],
@@ -644,32 +637,13 @@ function Index() {
 
           {/* Menu da conta */}
           {session && !authLoading && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  icon={<User className="h-4 w-4 text-muted-foreground" />}
-                  aria-label="Menu da conta"
-                  className="shrink-0 rounded-full border border-border bg-card hover:border-primary/50"
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                {session.user.email && (
-                  <>
-                    <DropdownMenuLabel className="max-w-full truncate text-xs font-normal text-muted-foreground">
-                      {session.user.email}
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                <DropdownMenuItem
-                  onClick={() => void handleSignOut()}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Sair
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <AccountMenu
+              userId={session.user.id}
+              email={session.user.email}
+              displayName={accountDisplayName(session, ownPlayer)}
+              cardPhotoUrl={ownPlayer?.photo_url ?? null}
+              onSignOut={() => void handleSignOut()}
+            />
           )}
         </div>
       </header>
@@ -1018,6 +992,14 @@ function Index() {
 }
 
 // ─── Sub-componentes auxiliares ───────────────────────────────────────────────
+
+/** Nome para as iniciais do avatar: o da conta Google, senão o da própria carta. */
+function accountDisplayName(session: Session, ownPlayer: Player | null): string | null {
+  const meta = session.user.user_metadata as Record<string, unknown> | undefined;
+  const fromAccount = meta?.["full_name"] ?? meta?.["name"];
+  if (typeof fromAccount === "string" && fromAccount.trim()) return fromAccount;
+  return ownPlayer?.name ?? null;
+}
 
 function LoadingState() {
   return (
