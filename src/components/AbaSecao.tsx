@@ -370,6 +370,11 @@ export function AbaSecao({ section, search, onChanged, onNavigate, onCloseDialog
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Assinatura do app: só nesta aba; o espaço da barra inferior já vem do <main>. */}
+      <footer className="border-t border-border/60 pt-4 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
+        ELENCO DA GALERA
+      </footer>
     </section>
   );
 }

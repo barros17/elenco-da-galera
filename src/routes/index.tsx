@@ -983,10 +983,6 @@ function Index() {
           </nav>
         </>
       )}
-
-      <footer className="border-t border-border/60 py-4 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
-        ELENCO DA GALERA
-      </footer>
     </div>
   );
 }
