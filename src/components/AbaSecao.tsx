@@ -1,15 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  LogOut,
-  MoreHorizontal,
-  Share2,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { Copy, LogOut, MoreHorizontal, Share2, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +15,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,7 +53,6 @@ export function AbaSecao({ section, search, onChanged, onNavigate, onCloseDialog
   const [busy, setBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const [confirmName, setConfirmName] = useState("");
-  const [dangerOpen, setDangerOpen] = useState(false);
 
   const membersQuery = useQuery({
     queryKey: ["section-members", section.section_id],
@@ -280,60 +269,47 @@ export function AbaSecao({ section, search, onChanged, onNavigate, onCloseDialog
       {/* ── Conta ─────────────────────────────────────────────────────────── */}
       {/* Gerenciada via menu da conta no header */}
 
-      {/* ── Zona de perigo ───────────────────────────────────────────────── */}
-      <Collapsible open={dangerOpen} onOpenChange={setDangerOpen}>
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="flex w-full items-center justify-between rounded-2xl border border-destructive/40 bg-destructive/5 px-5 py-4 text-left text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10"
-          >
-            <span>Zona de perigo</span>
-            {dangerOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="mt-2 rounded-2xl border border-destructive/30 bg-card p-5 space-y-4">
-            {section.is_admin ? (
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  Excluir a seção removerá todos os participantes dela. Os dados dos jogadores são
-                  mantidos.
-                </p>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="w-full"
-                  disabled={busy}
-                  onClick={() => {
-                    setPendingAction("excluir-secao");
-                    setConfirmName("");
-                  }}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Excluir seção
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  Ao sair da seção, você poderá entrar em outra depois. Seus dados de jogador são
-                  mantidos.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  disabled={busy}
-                  onClick={() => setPendingAction("sair-secao")}
-                >
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Sair da seção
-                </Button>
-              </div>
-            )}
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+      {/* ── Excluir / sair da seção ───────────────────────────────────────── */}
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        {section.is_admin ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Excluir a seção removerá todos os participantes dela. Os dados dos jogadores são
+              mantidos.
+            </p>
+            <Button
+              type="button"
+              variant="destructive"
+              className="w-full"
+              disabled={busy}
+              onClick={() => {
+                setPendingAction("excluir-secao");
+                setConfirmName("");
+              }}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Excluir seção
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Ao sair da seção, você poderá entrar em outra depois. Seus dados de jogador são
+              mantidos.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              disabled={busy}
+              onClick={() => setPendingAction("sair-secao")}
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Sair da seção
+            </Button>
+          </>
+        )}
+      </div>
 
       {/* ── AlertDialog de confirmação ────────────────────────────────────── */}
       <AlertDialog
