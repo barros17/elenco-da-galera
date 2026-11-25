@@ -11,7 +11,7 @@ import { ExportBoard } from "@/components/campo/ExportBoard";
 import { MODALITY_LABELS, type FootballEvent } from "@/lib/events";
 import type { Player } from "@/lib/players";
 import { buildFormation } from "@/lib/team-formations";
-import { missingConfirmedPlayers } from "@/lib/game-style-utils";
+import { missingConfirmedPlayers, shortDrawInfo } from "@/lib/game-style-utils";
 import { balanceScore, generateTeams } from "@/lib/team-balancer";
 import { createInitialLineup, movePlayerToReserves, movePlayerToSlot } from "@/lib/team-formations";
 import { layoutDiffersFromDraw } from "@/lib/team-layout";
@@ -63,6 +63,7 @@ export function TeamsStep({
   const [selected, setSelected] = useState<SelectedLocation | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [confirmRedraw, setConfirmRedraw] = useState(false);
+  const [confirmShortDraw, setConfirmShortDraw] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const formation = event
     ? {
@@ -178,6 +179,17 @@ export function TeamsStep({
     if (nextResult.reserves.length > 0) {
       toast.info(`${nextResult.reserves.length} confirmado(s) ficaram como reservas.`);
     }
+  }
+
+  const shortInfo = formation ? shortDrawInfo(formation.teamSize, confirmedPlayers.length) : null;
+
+  /** "Sortear": com confirmados suficientes sorteia direto; senão pergunta antes. */
+  function requestDraw() {
+    if (event && shortInfo?.short && !attendanceLoading && !attendanceError) {
+      setConfirmShortDraw(true);
+      return;
+    }
+    draw();
   }
 
   function moveSelectedToSlot(teamIndex: number, slotIndex: number) {
@@ -360,34 +372,21 @@ export function TeamsStep({
         <div className="ml-auto flex gap-2">
           {!result ? (
             /* Primeiro sorteio */
-            <>
-              <Button
-                onClick={() => draw()}
-                size="lg"
-                disabled={!event || attendanceLoading || attendanceError || !formation}
-              >
-                <Dices className="mr-2 h-4 w-4" />
-                Sortear
-              </Button>
-              {event && formation && confirmedPlayers.length < formation.teamSize * 2 && (
-                <Button
-                  onClick={() => draw(true)}
-                  size="lg"
-                  variant="secondary"
-                  disabled={confirmedPlayers.length < 4}
-                >
-                  <Dices className="mr-2 h-4 w-4" />
-                  Sortear com os confirmados atuais
-                </Button>
-              )}
-            </>
+            <Button
+              onClick={requestDraw}
+              size="lg"
+              disabled={!event || attendanceLoading || attendanceError || !formation}
+            >
+              <Dices className="mr-2 h-4 w-4" />
+              Sortear
+            </Button>
           ) : (
             /* Após primeiro sorteio */
             <Button
               onClick={() =>
                 result && layout && layoutDiffersFromDraw(result, layout)
                   ? setConfirmRedraw(true)
-                  : draw()
+                  : requestDraw()
               }
               size="lg"
               variant="secondary"
@@ -518,11 +517,46 @@ export function TeamsStep({
             <AlertDialogAction
               onClick={() => {
                 setConfirmRedraw(false);
-                draw();
+                requestDraw();
               }}
             >
               Sortear de novo
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={confirmShortDraw} onOpenChange={setConfirmShortDraw}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Faltam jogadores</AlertDialogTitle>
+            <AlertDialogDescription>
+              {formation && shortInfo
+                ? `Este jogo precisa de ${shortInfo.needed} jogadores (${formation.teamSize} por time) e só ${confirmedPlayers.length} confirmaram. Faltam ${shortInfo.missing}.${
+                    shortInfo.canDrawNow
+                      ? ` Dá para sortear agora com times de ${shortInfo.teamSizeNow}.`
+                      : ""
+                  }`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {shortInfo?.canDrawNow ? (
+              <>
+                <AlertDialogCancel>Aguardar jogadores</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    setConfirmShortDraw(false);
+                    draw(true);
+                  }}
+                >
+                  Sortear mesmo assim
+                </AlertDialogAction>
+              </>
+            ) : (
+              <AlertDialogAction onClick={() => setConfirmShortDraw(false)}>
+                Entendi
+              </AlertDialogAction>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
