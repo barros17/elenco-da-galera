@@ -1,0 +1,42 @@
+name: Publicar no GitHub Pages
+
+# Publica a branch vps em https://barros17.github.io/elenco-da-galera/
+# O resultado vai para a branch gh-pages (Settings → Pages → Deploy from a branch → gh-pages).
+on:
+  push:
+    branches: [vps]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      BASE_PATH: /elenco-da-galera/
+      # Valores públicos por natureza (vão para o navegador de qualquer forma).
+      VITE_SUPABASE_URL: https://qcttfdvfqqskndlaofoy.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_oq0gkHD7-nJBaMu3r8zpBg_hra8bjzP
+      SUPABASE_URL: https://qcttfdvfqqskndlaofoy.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_oq0gkHD7-nJBaMu3r8zpBg_hra8bjzP
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.18
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: node scripts/prepare-pages.mjs dist/client
+      - name: Enviar para a branch gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: dist/client
+          force_orphan: true

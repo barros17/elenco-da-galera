@@ -73,7 +73,7 @@ export function SectionHubSemSecao({
     <section className="mx-auto max-w-md py-12">
       <div className="mb-8 text-center">
         <img
-          src="/elenco-da-galera.jpg"
+          src={`${import.meta.env.BASE_URL}elenco-da-galera.jpg`}
           alt=""
           aria-hidden="true"
           className="mx-auto mb-4 h-20 w-20 rounded-2xl object-cover shadow-glow-gold"

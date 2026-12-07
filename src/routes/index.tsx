@@ -613,7 +613,7 @@ function Index() {
             aria-label={hasSection ? "Ir para a seção" : undefined}
           >
             <img
-              src="/elenco-da-galera.jpg"
+              src={`${import.meta.env.BASE_URL}elenco-da-galera.jpg`}
               alt=""
               aria-hidden="true"
               className="h-8 w-8 shrink-0 rounded-lg object-cover"
@@ -1012,7 +1012,7 @@ function LoginScreen({ onSignIn, loading }: { onSignIn: () => void; loading: boo
   return (
     <section className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-lg">
       <img
-        src="/elenco-da-galera.jpg"
+        src={`${import.meta.env.BASE_URL}elenco-da-galera.jpg`}
         alt=""
         aria-hidden="true"
         className="mx-auto mb-4 h-20 w-20 rounded-2xl object-cover shadow-glow-gold"

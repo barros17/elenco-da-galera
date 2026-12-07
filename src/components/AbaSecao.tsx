@@ -77,7 +77,7 @@ export function AbaSecao({ section, search, onChanged, onNavigate, onCloseDialog
   }
 
   async function copyInviteLink() {
-    const link = `${window.location.origin}/?invite=${encodeURIComponent(section.invite_code)}`;
+    const link = `${window.location.origin}${import.meta.env.BASE_URL}?invite=${encodeURIComponent(section.invite_code)}`;
     try {
       await navigator.clipboard.writeText(link);
       toast.success("Link de convite copiado.");
@@ -87,7 +87,7 @@ export function AbaSecao({ section, search, onChanged, onNavigate, onCloseDialog
   }
 
   async function shareInviteLink() {
-    const link = `${window.location.origin}/?invite=${encodeURIComponent(section.invite_code)}`;
+    const link = `${window.location.origin}${import.meta.env.BASE_URL}?invite=${encodeURIComponent(section.invite_code)}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: `Entre na seção ${section.name}`, url: link });
