@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsCardOnboarding } from "./card-claims";
+import { linkNewPlayerToSelf, needsCardOnboarding } from "./card-claims";
 import type { CardClaim } from "./card-claim-queries";
 import type { Player } from "./players";
 
@@ -37,5 +37,12 @@ describe("needsCardOnboarding", () => {
 
   it("does nothing when the user already owns a card", () => {
     expect(needsCardOnboarding([player("a", "me")], "me", [claim("PENDING")])).toBe("none");
+  });
+});
+
+describe("linkNewPlayerToSelf", () => {
+  it("links a new card to the user only when they have no card yet", () => {
+    expect(linkNewPlayerToSelf(false)).toBe(true);
+    expect(linkNewPlayerToSelf(true)).toBe(false);
   });
 });

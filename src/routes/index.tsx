@@ -21,7 +21,7 @@ import {
   listSectionCardClaims,
 } from "@/lib/card-claim-queries";
 import { AbaInicio } from "@/components/inicio/AbaInicio";
-import { needsCardOnboarding } from "@/lib/card-claims";
+import { linkNewPlayerToSelf, needsCardOnboarding } from "@/lib/card-claims";
 import { getEventDrawEligible, listSectionPayments, setPlayerMonthly } from "@/lib/payment-queries";
 import { getSectionFinance } from "@/lib/sections";
 import {
@@ -493,7 +493,9 @@ function Index() {
     const target = id ? (players.find((p) => p.id === id) ?? null) : null;
     const saved = target
       ? await updatePlayer(target.id, input, section.section_id)
-      : await createPlayer(input, section.section_id, { linkToSelf: true });
+      : await createPlayer(input, section.section_id, {
+          linkToSelf: linkNewPlayerToSelf(players.some((p) => p.user_id === session?.user.id)),
+        });
     if (target?.photo_url && target.photo_url === saved.photo_url) {
       await queryClient.invalidateQueries({
         queryKey: ["player-photo-signed-url", target.photo_url],
