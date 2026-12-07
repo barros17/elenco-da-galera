@@ -4,17 +4,26 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useNavigate,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { AppProviders } from "@/components/AppProviders";
 
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
+  const navigate = useNavigate();
+  // Endereço desconhecido (ex.: /index.html ao voltar do login ou um link antigo):
+  // volta para o início mantendo os parâmetros, como ?invite=.
+  useEffect(() => {
+    const params = Object.fromEntries(new URLSearchParams(window.location.search));
+    void navigate({ to: "/", search: params as never, replace: true });
+  }, [navigate]);
+
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
